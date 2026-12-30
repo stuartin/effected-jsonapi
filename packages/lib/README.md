@@ -67,10 +67,11 @@ export const registry = Registry.make({
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
 import * as Middleware from "effected-jsonapi/Middleware";
+import { registry } from "./registry.ts";
 
 const post = registry.resources.post;
 
-class PostsGroup extends HttpApiGroup.make("posts")
+export class PostsGroup extends HttpApiGroup.make("posts")
   .add(
     HttpApiEndpoint.get("get", "/:id", {
       params: { id: post.Id },
@@ -87,7 +88,7 @@ class PostsGroup extends HttpApiGroup.make("posts")
   )
   .prefix("/posts") {}
 
-class Api extends HttpApi.make("api")
+export class Api extends HttpApi.make("api")
   .add(PostsGroup)
   .middleware(Middleware.ErrorDocument)
   .middleware(Middleware.ContentNegotiation) {}
@@ -122,6 +123,8 @@ export const serializer = Serializer.make(registry, {
 // app.ts
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
+import * as Errors from "effected-jsonapi/Errors";
+import * as Middleware from "effected-jsonapi/Middleware";
 import * as QueryParameters from "effected-jsonapi/QueryParameters";
 import { Api } from "./api.ts";
 import { serializer } from "./serializer.ts";
@@ -160,7 +163,7 @@ const PostRoutesLayer = HttpApiBuilder.group(Api, "posts", (handlers) =>
   ),
 );
 
-const ApiLayer = HttpApiBuilder.layer(Api).pipe(
+export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(PostRoutesLayer),
   // json:api specification Middleware
   Layer.provide(Middleware.layerErrorDocument()),
@@ -168,6 +171,8 @@ const ApiLayer = HttpApiBuilder.layer(Api).pipe(
 );
 ```
 
+> `findPost` and `listPosts` stand for your own data access.
+>
 > For a full server, with create, update, delete and an in-memory drizzle-esque database, see the [example app](https://github.com/stuartin/effected-jsonapi/tree/main/apps/example).
 
 ### Create a client
@@ -177,12 +182,12 @@ You can use the normal Effect HttpApiClient wrapped in a Service
 ```ts
 // client.ts
 import { Context, Effect, Layer } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { MyApi } from "./api";
+import { Api } from "./api.ts";
 
 export class ApiClient extends Context.Service<ApiClient>()("ApiClient", {
-  make: HttpApiClient.make(MyApi, {
+  make: HttpApiClient.make(Api, {
     baseUrl: "http://localhost:3000",
   }),
 }) {
@@ -201,10 +206,13 @@ You may want to use the API outside Effect, currently the library only supports 
 Most frameworks and libraries allow mounting a fetch handler, refer to their documentation
 
 ```ts
-import { HttpApiBuilder } from "@effect/platform";
+import { Layer } from "effect";
+import { HttpRouter, HttpServer } from "effect/http";
 import { ApiLayer } from "./app.ts";
 
-const { handler, dispose } = HttpApiBuilder.toWebHandler(ApiLayer);
+const { handler, dispose } = HttpRouter.toWebHandler(
+  ApiLayer.pipe(Layer.provide(HttpServer.layerServices)),
+);
 export default { fetch: handler };
 ```
 
@@ -222,7 +230,7 @@ const post = registry.resources.post;
 
 app.post(
   "/author",
-  sValidator("json", Schema.standardSchemaV1(post.DocumentCreate)),
+  sValidator("json", Schema.toStandardSchemaV1(post.DocumentCreate)),
   (c) => {
     const { data } = c.req.valid("json");
 
