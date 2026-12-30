@@ -52,19 +52,19 @@ Registry.make → .relationships → Definitions                        (the con
     toResourceSerializer per type → toCompoundDocument
 ```
 
-| Module                                          | Owns                                                                                                                                                             |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module                                                   | Owns                                                                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`JsonApi`](packages/lib/src/JsonApi.ts)                 | The spec: its schemas, query parameter codecs and server rules (`JsonApiBehaviour`). The only module that links to jsonapi.org. Depends on nothing in `packages/lib/src`. |
-| [`Definition`](packages/lib/src/Definition.ts)           | The configuration types and every fact about one definition, including its validation.                                                                           |
-| [`Relationship`](packages/lib/src/Relationship.ts)       | To-one and to-many relationships, and the `Builder` that `Registry` narrows to its types.                                                                        |
-| [`QueryParameters`](packages/lib/src/QueryParameters.ts) | Query parameter options, their decoded and encoded types, and their schema, from the `Definitions`.                                                              |
-| [`Pagination`](packages/lib/src/Pagination.ts)           | Strategies: the `page` members, and the links and `meta.page` of a page.                                                                                         |
-| [`Resource`](packages/lib/src/Resource.ts)               | The schemas of each resource, from the `Definitions`.                                                                                                            |
-| [`Serializer`](packages/lib/src/Serializer.ts)           | Documents built from models: links, meta, `included`, sparse fieldsets and pagination, from the `Definitions` and the functions given to `Serializer.make`.      |
-| [`Registry`](packages/lib/src/Registry.ts)               | Collecting the `Definitions`. Builds its resources lazily, on first read of `resources`.                                                                         |
-| [`Errors`](packages/lib/src/Errors.ts)                   | The error class factory and the error classes.                                                                                                                   |
-| [`Middleware`](packages/lib/src/Middleware.ts)           | The error document, content negotiation and `application/json` middleware.                                                                                       |
-| [`MediaType`](packages/lib/src/MediaType.ts)             | The JSON:API media type, its `HttpApi` encoding (which `Resource` and `Errors` apply) and parsing media type headers.                                            |
+| [`Definition`](packages/lib/src/Definition.ts)           | The configuration types and every fact about one definition, including its validation.                                                                                    |
+| [`Relationship`](packages/lib/src/Relationship.ts)       | To-one and to-many relationships, and the `Builder` that `Registry` narrows to its types.                                                                                 |
+| [`QueryParameters`](packages/lib/src/QueryParameters.ts) | Query parameter options, their decoded and encoded types, and their schema, from the `Definitions`.                                                                       |
+| [`Pagination`](packages/lib/src/Pagination.ts)           | Strategies: the `page` members, and the links and `meta.page` of a page.                                                                                                  |
+| [`Resource`](packages/lib/src/Resource.ts)               | The schemas of each resource, from the `Definitions`.                                                                                                                     |
+| [`Serializer`](packages/lib/src/Serializer.ts)           | Documents built from models: links, meta, `included`, sparse fieldsets and pagination, from the `Definitions` and the functions given to `Serializer.make`.               |
+| [`Registry`](packages/lib/src/Registry.ts)               | Collecting the `Definitions`. Builds its resources lazily, on first read of `resources`.                                                                                  |
+| [`Errors`](packages/lib/src/Errors.ts)                   | The error class factory and the error classes.                                                                                                                            |
+| [`Middleware`](packages/lib/src/Middleware.ts)           | The error document, content negotiation and `application/json` middleware.                                                                                                |
+| [`MediaType`](packages/lib/src/MediaType.ts)             | The JSON:API media type, its `HttpApi` encoding (which `Resource` and `Errors` apply) and parsing media type headers.                                                     |
 
 Imports point one way:
 
@@ -108,20 +108,21 @@ The exports of `packages/lib/src` are the vocabulary: name a new type from the w
 
 ## JSDocs
 
-Keep every comment ultra-concise, scannable, and high-signal for external developers.
+Write public docs for a developer who has never read the source: what it does, how to use it, and what using it implies. Keep every comment ultra-concise, scannable, and high-signal.
 
 ### Strict Rules
 
-1. **Never repeat TypeScript types:** Do NOT include `{type}` annotations in `@param` or `@returns` (e.g., use `@param userId - ...`, not `@param {string} userId - ...`). Let TypeScript be the single source of truth for types.
-2. **Omit obvious tags:** Only add `@param` or `@returns` if they explain non-obvious behavior, constraints, defaults, or edge cases. If a parameter name and its TS type make it self-explanatory, leave the tag out.
-3. **Focus on intent:** Summaries must be 1–2 short sentences explaining _what_ the function accomplishes, _why_ to use it, and any side effects. Never narrate how the code works internally.
-4. **Edge cases under `@remarks`:** Put complicated edge cases, defaults and constraints in a short `@remarks` block after the summary, not in the summary. Leave it out when there are none.
-5. **Categorize public exports:** Add a single `@category` tag to top-level exported functions, classes, and types, named as in Effect: lowercase and by kind, e.g. `constructors`, `guards`, `models`, `schemas`, `utilities`. In `JsonApi`, prefix it with `JSON:API`, e.g. `JSON:API models`. Keep category names consistent across the library.
-6. **Preserve `@since` versions:** Keep existing `@since` tags untouched. Do not invent version numbers or backfill `@since 1.0.0` on existing code unless explicitly specified.
+1. **Public API only:** Do not add JSDocs to internal/private helpers unless they contain complex, non-obvious business logic.
+2. **Focus on intent:** Summaries must be 1–2 short sentences explaining _what_ the function accomplishes, _why_ to use it, and its side effects or implications (e.g. it replaces earlier values, causes something to happen). Describe behaviour the caller sees, never how the code works internally.
+3. **Edge cases under `@remarks`:** Put complicated edge cases, defaults and constraints in a short `@remarks` block after the summary, not in the summary. Leave it out when there are none.
+4. **Document options of public call sites:** Any make() function and its arguments type gets a short doc (one line where possible), on the property itself, so it shows on hover: what it controls, its default and any constraint. Keep option docs out of the parent's `@remarks`. If a generic parameter hides the options type from the hover (e.g. `C & Validate<C>`), intersect the options type back in, as `Registry.make` does: the one type change a JSDoc task may make.
+5. **Omit obvious tags:** Only add `@param` or `@returns` if they explain non-obvious behavior, constraints, defaults, or edge cases. If a parameter name and its TS type make it self-explanatory, leave the tag out.
+6. **Never repeat TypeScript types:** Do NOT include `{type}` annotations in `@param` or `@returns` (e.g., use `@param userId - ...`, not `@param {string} userId - ...`). Let TypeScript be the single source of truth for types.
 7. **Document errors and deprecations:** Always add `@throws` if the function explicitly throws errors consumers need to catch, including errors thrown by functions it calls.
 8. **Add minimal `@example` blocks:** Include a brief, realistic `@example` only for primary entry points or non-obvious workflows. Keep examples preferably under 5 lines, max 10.
-9. **Public API only:** Do not add JSDocs to internal/private helpers unless they contain complex, non-obvious business logic.
-10. **`JsonApiBehaviour` types follow their own format:** a short, succinct summary of the spec rule, a link to it on jsonapi.org, and the enforcement: whether the library enforces it, makes it opt-in, leaves it to the handler or doesn't enforce it yet. The 1–2 sentence limit doesn't apply, but keep it brief.
+9. **Categorize public exports:** Add a single `@category` tag to top-level exported functions, classes, and types, named as in Effect: lowercase and by kind, e.g. `constructors`, `guards`, `models`, `schemas`, `utilities`. In `JsonApi`, prefix it with `JSON:API`, e.g. `JSON:API models`. Keep category names consistent across the library.
+10. **Preserve `@since` versions:** Keep existing `@since` tags untouched. Do not invent version numbers or backfill `@since 1.0.0` on existing code unless explicitly specified.
+11. **`JsonApiBehaviour` types follow their own format:** a short, succinct summary of the spec rule, a link to it on jsonapi.org, and the enforcement: whether the library enforces it, makes it opt-in, leaves it to the handler or doesn't enforce it yet. The 1–2 sentence limit doesn't apply, but keep it brief.
 
 ### Output Format
 
