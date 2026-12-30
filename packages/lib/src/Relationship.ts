@@ -28,18 +28,18 @@ const TypeId = "~jsonapi/Relationship";
 export type Options = Definition.ObjectOptions<JsonApi.JsonApiRelationshipLinkName["Type"]>;
 
 /**
- * The options of a to-one relationship: {@link Options}, and `required`, for a
- * to-one that is never empty.
- *
- * @remarks
- * A required to-one's linkage is never `null`: it must be sent when creating a
- * resource, and an update can't remove it. A to-many has no `required`: its
- * linkage is an array, never `null`, and an empty array would satisfy it.
+ * The options of a to-one relationship: {@link Options}, and `required`.
  *
  * @category options
  * @since 0.1.0
  */
 export interface OneOptions extends Options {
+    /**
+     * A to-one that is never empty: it must be sent when creating a resource,
+     * an update can't remove it, and its linkage is never `null`.
+     *
+     * @remarks Defaults to `false`. A to-many has no `required`: its linkage is an array, never `null`.
+     */
     readonly required?: boolean | undefined;
 }
 
@@ -95,7 +95,13 @@ export type Relationships = { readonly [name: string]: Relationship };
  * @since 0.1.0
  */
 export interface Builder<Targets extends string> {
-    readonly one: <const Target extends Targets, const O extends OneOptions = {}>(target: Target, options?: O & StrictOneOptions<O>) => ToOne<Target, O>;
+    /** this is document
+     * @template Target - the 'related' resource
+     */
+    readonly one: <const Target extends Targets, const O extends OneOptions = {}>(
+        /** option comment */
+        target: Target,
+        options?: O & StrictOneOptions<O>) => ToOne<Target, O>;
     readonly many: <const Target extends Targets, const O extends Options = {}>(target: Target, options?: O & StrictOptions<O>) => ToMany<Target, O>;
 }
 
@@ -226,6 +232,7 @@ const Proto = { [TypeId]: TypeId };
  * ```ts
  * Relationship.one("user", { required: true, links: { related: true } })
  * ```
+ * @param options - the options
  *
  * @category constructors
  * @since 0.1.0

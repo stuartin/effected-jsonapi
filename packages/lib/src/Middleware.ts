@@ -130,14 +130,17 @@ const sides: {
  * - A `400`'s `source` points at the first invalid value: `parameter`,
  *   `pointer` or `header`. Only the first problem is reported: see
  *   {@link JsonApi.JsonApiBehaviour.MultipleErrors}.
- * - `includeDetails: true` adds the issue message as `detail`; it can describe
- *   the schema, so it is off by default.
  * - A `500` has no detail, and the failure is sent to the error reporters.
  *
  * @category layers
  * @since 0.1.0
  */
 export const layerErrorDocument = (options?: {
+    /**
+     * Adds the decoding issue's message to a `400` as `detail`.
+     *
+     * @remarks Defaults to `false`: the message can describe your schemas to clients.
+     */
     readonly includeDetails?: boolean | undefined;
 }): Layer.Layer<ErrorDocument> => {
     const includeDetails = options?.includeDetails === true;
@@ -169,11 +172,6 @@ const accepts = (endpoint: HttpApiEndpoint.Top, contentType: string): boolean =>
 /**
  * Provides the {@link ContentNegotiation} middleware.
  *
- * @remarks
- * `allowCharset: true` accepts a `charset` parameter on the JSON:API media type,
- * for clients that add one to every request. This departs from the spec, which
- * requires a `415` / `406`; bodies are UTF-8 whatever the `charset` says.
- *
  * @example
  * ```ts
  * Layer.provide(Middleware.layerContentNegotiation({ allowCharset: true }))
@@ -183,6 +181,11 @@ const accepts = (endpoint: HttpApiEndpoint.Top, contentType: string): boolean =>
  * @since 0.1.0
  */
 export const layerContentNegotiation = (options?: {
+    /**
+     * Accepts a `charset` parameter on the JSON:API media type, for clients that add one to every request.
+     *
+     * @remarks Defaults to `false`. Departs from the spec, which requires a `415` / `406`; bodies are read as UTF-8 whatever the `charset` says.
+     */
     readonly allowCharset?: boolean | undefined;
 }): Layer.Layer<ContentNegotiation> => {
     const isSupported = (mediaType: string) => MediaType.isSupported(mediaType, options);

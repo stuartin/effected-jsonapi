@@ -105,25 +105,26 @@ export interface Pagination<Page, Meta> {
 }
 
 /**
- * The input of {@link PageNumberStrategy}'s `toPagination`: the `total`
- * number of resources in the collection.
+ * The input of {@link PageNumberStrategy}'s `toPagination`.
  *
  * @category models
  * @since 0.1.0
  */
 export interface PageNumberInput {
+    /** The number of resources in the whole collection, across every page. Gives the `last` link. */
     readonly total: number;
 }
 
 /**
- * The input of {@link CursorStrategy}'s `toPagination`: the cursors of the
- * `next` and `prev` pages, or `null` when there is none.
+ * The input of {@link CursorStrategy}'s `toPagination`.
  *
  * @category models
  * @since 0.1.0
  */
 export interface CursorInput {
+    /** The cursor of the next page, or `null` on the last page. */
     readonly next: string | null;
+    /** The cursor of the previous page, or `null` on the first page. */
     readonly prev: string | null;
 }
 

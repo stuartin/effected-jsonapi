@@ -107,7 +107,12 @@ type RequireSelf<Self, A> = [Self] extends [never] ? MissingSelfGeneric : A;
 export const TaggedJsonApiError = <Self = never>() =>
     <const Tag extends string, const Status extends number>(
         tag: Tag,
-        declaration: { readonly status: Status; readonly title: string },
+        declaration: {
+            /** The HTTP status code, the same for every occurrence. */
+            readonly status: Status;
+            /** A short summary of the problem, the same for every occurrence. */
+            readonly title: string;
+        },
     ): RequireSelf<Self, ErrorClass<Self, Tag, Status>> => {
         const { title } = declaration;
         const status = `${declaration.status}` as const;

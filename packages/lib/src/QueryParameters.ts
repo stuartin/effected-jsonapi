@@ -25,6 +25,7 @@ type Depth = typeof depths[number];
 
 // The settings of a parameter that follows paths: `include` and `filter`.
 interface DepthOptions {
+    /** The longest path, in segments, from `1` to `4`. Defaults to `1`. */
     readonly depth?: Depth | undefined;
 }
 
@@ -69,7 +70,10 @@ export type FilterOptions = true | DepthOptions;
  * @category options
  * @since 0.1.0
  */
-export type PageOptions = true | { readonly strategy?: Pagination.Strategy | undefined };
+export type PageOptions = true | {
+    /** The pagination strategy, e.g. {@link Pagination.CursorStrategy}. Defaults to {@link Pagination.defaultStrategy}. */
+    readonly strategy?: Pagination.Strategy | undefined;
+};
 
 /**
  * The query parameters a resource accepts, by name. A parameter is accepted
@@ -80,28 +84,30 @@ export type PageOptions = true | { readonly strategy?: Pagination.Strategy | und
  */
 export interface Options {
     /**
-     * `include`: comma-separated relationship paths, decoded into a tree, e.g.
-     * `posts.author` -> `{ posts: { author: {} } }`.
+     * Accepts `include`, when set to `true` or `{ depth }`: comma-separated
+     * relationship paths, decoded into a tree, e.g. `posts.author` ->
+     * `{ posts: { author: {} } }`.
      *
      * See {@link JsonApi.JsonApiQueryInclude}.
      */
     readonly include?: IncludeOptions | undefined;
     /**
-     * `fields[TYPE]`: the comma-separated attributes and relationships to
-     * return, for the resource and every type it can include.
+     * Accepts `fields[TYPE]`, when `true`: the comma-separated attributes and
+     * relationships to return, for the resource and every type it can include.
      *
      * See {@link JsonApi.JsonApiQueryFields}.
      */
     readonly fields?: FieldsOptions | undefined;
     /**
-     * `sort`: comma-separated attributes of the resource, descending when
-     * prefixed with `-`.
+     * Accepts `sort`, when `true`: comma-separated attributes of the resource,
+     * descending when prefixed with `-`. Collections only.
      *
      * See {@link JsonApi.JsonApiQuerySort}.
      */
     readonly sort?: SortOptions | undefined;
     /**
-     * `filter[PATH]`: matches resources whose attribute equals the value.
+     * Accepts `filter[PATH]`, when set to `true` or `{ depth }`: matches
+     * resources whose attribute equals the value. Collections only.
      * Through a to-many relationship, any related resource may match. Decoded
      * nested by relationship, e.g. `filter[author.name]=Ada` ->
      * `{ author: { name: "Ada" } }`.
@@ -110,8 +116,9 @@ export interface Options {
      */
     readonly filter?: FilterOptions | undefined;
     /**
-     * `page[MEMBER]`: the members of the pagination strategy, e.g.
-     * `page[number]` and `page[size]`.
+     * Accepts `page[MEMBER]`, when set to `true` or `{ strategy }`: the members
+     * of the pagination strategy, e.g. `page[number]` and `page[size]`.
+     * Collections only.
      *
      * See {@link JsonApi.JsonApiQueryPage}.
      */
@@ -296,6 +303,12 @@ export type WithIncludePath<I, P extends string> = P extends `${infer K}.${infer
     ? I & { readonly [_ in K]: WithIncludePath<NonNullable<I[K & keyof I]>, Rest> }
     : I & { readonly [_ in P]: NonNullable<I[P & keyof I]> };
 
+// `Options`, narrowed to the object form of each option `O` sets: gives
+// `make`'s options and their settings (`depth`, `strategy`) their hover docs.
+type Documented<O> = {
+    readonly [K in keyof Options]?: K extends keyof O ? O[K] extends object ? Extract<Options[K], object> : Options[K] : Options[K];
+};
+
 /**
  * Makes options unknown to {@link Options}, e.g. `depth` on `page`, a type
  * error.
@@ -376,7 +389,7 @@ const depthOf = (option: IncludeOptions | FilterOptions | undefined): number =>
  * @category constructors
  * @since 0.1.0
  */
-export const make = <const O extends Options>(options: O & Strict<O>): O => {
+export const make = <const O extends Options>(options: O & Documented<O> & Strict<O>): O => {
     for (const name of ["include", "filter"] as const) {
         const option: IncludeOptions | FilterOptions | undefined = options[name];
         const depth = typeof option === "object" ? option.depth : undefined;

@@ -22,22 +22,27 @@ const TypeId = "~jsonapi/Registry";
 /**
  * How {@link make} configures one type. Only `model` is required.
  *
- * @remarks
- * - `idKey`: the model field used as the id. Defaults to `"id"`; see
- *   {@link Definition.IdKeys}.
- * - `queryParameters`: from {@link QueryParameters.make}, which checks them.
- *   Defaults to {@link QueryParameters.defaultOptions}.
- * - `document`: the `links` and `meta` of the top level of its documents.
- * - `resource`: the `links` and `meta` of each of its resource objects.
- *
  * @category options
  * @since 0.1.0
  */
 export interface ResourceOptions {
+    /** The `Schema.Struct` of the resource: its id, attributes and relationship keys. */
     readonly model: Definition.ModelSchema;
+    /**
+     * The model field used as the id: required, and encoded as a string.
+     *
+     * @remarks Defaults to `"id"`. See {@link Definition.IdKeys}.
+     */
     readonly idKey?: string | undefined;
+    /**
+     * The query parameters the type accepts, from {@link QueryParameters.make}.
+     *
+     * @remarks Defaults to {@link QueryParameters.defaultOptions}.
+     */
     readonly queryParameters?: QueryParameters.Options | undefined;
+    /** The `links` and `meta` of the top level of its `Document` and `DocumentCollection`. */
     readonly document?: Definition.ObjectOptions<JsonApi.JsonApiDocumentLinkName["Type"]> | undefined;
+    /** The `links` and `meta` of each of its resource objects, in `data` and `included`. */
     readonly resource?: Definition.ObjectOptions<JsonApi.JsonApiResourceLinkName["Type"]> | undefined;
 }
 
@@ -173,7 +178,8 @@ const makeProto = (definitions: Definition.Definitions): Registry<any> => {
  * @since 0.1.0
  */
 export const make = <const C extends { readonly [type: string]: ResourceOptions }>(
-    resources: C & Validate<C>,
+    // `ResourceOptions` gives each option its hover docs; `C` alone has none.
+    resources: C & { readonly [T in keyof C]: ResourceOptions } & Validate<C>,
 ): Registry<{ readonly [T in keyof C]: ToDefinition<C[T]> }> =>
     makeProto(Record.map(resources as { readonly [type: string]: ResourceOptions }, (options): Definition.Definition => ({
         model: options.model,

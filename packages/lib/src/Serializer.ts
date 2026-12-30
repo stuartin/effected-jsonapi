@@ -175,6 +175,7 @@ export interface Options<D extends Definition.Definitions> {
      * Without it, links are the paths alone.
      */
     readonly baseUrl?: string | undefined;
+    /** The links and meta of each type, by `type`. A type that declares none needs no entry. */
     readonly resources: ResourcesOptions<D>;
 }
 
@@ -190,15 +191,6 @@ export type ResourcesOptions<D extends Definition.Definitions> = {
 
 /**
  * The implementation of one type, mirroring its contract.
- *
- * @remarks
- * - `document`: the top-level links, as constant paths. `self` is not
- *   implemented: it comes from the request `url`.
- * - `resource`: the links and meta of each resource object, from `{ model }`,
- *   a full model, in `data` or `included`.
- * - `relationships`: the links and meta of each relationship object, from
- *   `{ model, related }`: the owner, a full model, and the related
- *   identifiers. They only run for a relationship that is loaded.
  *
  * @category options
  * @since 0.1.0
@@ -218,60 +210,85 @@ export type ResourceOptions<D extends Definition.Definitions, T extends keyof D 
  * @since 0.1.0
  */
 export interface ResourceArgs<D extends Definition.Definitions, T extends keyof D> {
+    /** The resource's model, in full, whether it is in `data` or `included`. */
     readonly model: Model<D, T, undefined>;
 }
 
 /**
- * What the functions of a relationship object get: the owner `model`, in
- * full, and the `related` identifiers.
- *
- * @remarks
- * `related` is a {@link Definition.ModelId} for a to-one, or `null` when it isn't required;
- * an array for a to-many. The functions serve every position the owner
- * appears in, and only identifiers are guaranteed beyond the include paths.
+ * What the functions of a relationship object get: the owner `model` and the
+ * `related` identifiers.
  *
  * @category options
  * @since 0.1.0
  */
 export interface RelationshipArgs<D extends Definition.Definitions, T extends keyof D, K extends keyof D[T]["relationships"]> {
+    /** The model that owns the relationship, in full. */
     readonly model: Model<D, T, undefined>;
+    /**
+     * The related identifiers: one for a to-one, `null` when it isn't required
+     * and is empty, or an array for a to-many.
+     *
+     * @remarks Only identifiers are guaranteed: the related models are full only along the include paths.
+     */
     readonly related: Related<D, T, K, Definition.ModelId<D[Relationship.Target<D, T, K>]>>;
 }
 
 /**
- * The options of one `toDocument` call: the request `url`, and the top-level
- * `meta`, required when `document.meta` is declared.
- *
- * @remarks
- * Only the path and query of `url` are used: the top-level `self` is `baseUrl`
- * with them.
+ * The options of one `toDocument` call.
  *
  * @category options
  * @since 0.1.0
  */
 export type ToDocumentOptions<D extends Definition.Definitions, T extends keyof D> =
-    & { readonly url: string | URL }
-    & (Definition.Meta<D[T]["document"]> extends infer M extends Definition.MetaSchema ? { readonly meta: M["Type"] } : {});
+    & {
+        /**
+         * The request URL, e.g. `request.url`. Gives the top-level `self` link.
+         *
+         * @remarks Only its path and query are used, joined to `baseUrl`.
+         */
+        readonly url: string | URL;
+    }
+    & (Definition.Meta<D[T]["document"]> extends infer M extends Definition.MetaSchema ? {
+        /** The top-level `meta`, as the type's `document.meta` declares it. */
+        readonly meta: M["Type"];
+    } : {});
 
 /**
  * The options of one `toDocumentCollection` call: those of `toDocument`, and
- * when paginated the strategy's `pagination` input, e.g. `{ total }` or
- * `{ next, prev }`.
+ * `pagination` when the type is paginated.
  *
  * @category options
  * @since 0.1.0
  */
 export type ToDocumentCollectionOptions<D extends Definition.Definitions, T extends keyof D> =
     & ToDocumentOptions<D, T>
-    & (QueryParameters.PageStrategy<D[T]["queryParameters"]> extends Pagination.Strategy<any, infer Input, any> ? { readonly pagination: Input } : {});
+    & (QueryParameters.PageStrategy<D[T]["queryParameters"]> extends Pagination.Strategy<any, infer Input, any> ? {
+        /** What the strategy needs for the pagination links and `meta.page`, e.g. `{ total }` or `{ next, prev }`. */
+        readonly pagination: Input;
+    } : {});
 
 // The link and meta functions that `O` declares, from `Args`.
 type ObjectFunctions<O, Args> =
     & Member<"links", { readonly [Name in Definition.LinkNames<O>]: (args: Args) => string | null }>
-    & (Definition.Meta<O> extends infer M extends Definition.MetaSchema ? { readonly meta: (args: Args) => M["Type"] } : {});
+    & (Definition.Meta<O> extends infer M extends Definition.MetaSchema ? {
+        /** Returns the object's `meta`, as its `meta` schema declares it. */
+        readonly meta: (args: Args) => M["Type"];
+    } : {});
+
+// The members `Member` can add, declared here so their docs show on hover.
+interface MemberDocs {
+    /** The top-level links, as constant paths. `self` comes from the request `url`. */
+    readonly document: unknown;
+    /** The links and meta of each resource object, in `data` and `included`. */
+    readonly resource: unknown;
+    /** The links and meta of each relationship object, by name. They run only for a relationship that is loaded. */
+    readonly relationships: unknown;
+    /** A value for each declared link: its path, or `null` when the link is unavailable. */
+    readonly links: unknown;
+}
 
 // `{ [K]: V }`, or nothing when `V` declares nothing.
-type Member<K extends string, V> = IsEmpty<V> extends true ? {} : { readonly [_ in K]: V };
+type Member<K extends keyof MemberDocs, V> = IsEmpty<V> extends true ? {} : { readonly [P in keyof Pick<MemberDocs, K>]: V };
 
 type IsEmpty<V> = [keyof V] extends [never] ? true : false;
 

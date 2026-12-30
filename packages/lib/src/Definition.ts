@@ -44,7 +44,23 @@ export type MetaSchema = ModelSchema;
  * @since 0.1.0
  */
 export interface ObjectOptions<Names extends string> {
+    /**
+     * The links the object has, each set to `true`. The `Serializer` gives their values.
+     *
+     * @example
+     * ```ts
+     * links: { self: true }
+     * ```
+     */
     readonly links?: { readonly [Name in Names]?: boolean | undefined } | undefined;
+    /**
+     * The schema of the object's `meta`. The `Serializer` gives its value.
+     *
+     * @example
+     * ```ts
+     * meta: Schema.Struct({ count: Schema.Number })
+     * ```
+     */
     readonly meta?: MetaSchema | undefined;
 }
 

@@ -699,13 +699,21 @@ export const JsonApiErrorLinks: JsonApiErrorLinks = Schema.Struct({
  * @since 0.1.0
  */
 export interface JsonApiErrorObject extends Schema.Struct<{
+    /** A unique identifier for this occurrence of the problem. */
     readonly id: Schema.optionalKey<Schema.String>;
+    /** The HTTP status code for this problem, as a string. */
     readonly status: Schema.optionalKey<Schema.String>;
+    /** An application-specific error code. */
     readonly code: Schema.optionalKey<Schema.String>;
+    /** A short summary of the problem, the same for every occurrence. */
     readonly title: Schema.optionalKey<Schema.String>;
+    /** An explanation specific to this occurrence of the problem. */
     readonly detail: Schema.optionalKey<Schema.String>;
+    /** Where the problem is in the request: a `pointer`, `parameter` or `header`. */
     readonly source: Schema.optionalKey<JsonApiErrorSource>;
+    /** Links to more about this problem: `about` and `type`. */
     readonly links: Schema.optionalKey<JsonApiErrorLinks>;
+    /** Non-standard information about the problem. */
     readonly meta: Schema.optionalKey<JsonApiMeta>;
 }> { }
 
