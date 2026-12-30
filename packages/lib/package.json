@@ -1,6 +1,6 @@
 {
   "name": "effected-jsonapi",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "An effect implementation of json:api using Schema for documents, resources, and HttpApi middleware.",
   "keywords": [
     "jsonapi",
