@@ -95,14 +95,36 @@ export type Relationships = { readonly [name: string]: Relationship };
  * @since 0.1.0
  */
 export interface Builder<Targets extends string> {
-    /** this is document
-     * @template Target - the 'related' resource
-     */
-    readonly one: <const Target extends Targets, const O extends OneOptions = {}>(
-        /** option comment */
-        target: Target,
-        options?: O & StrictOneOptions<O>) => ToOne<Target, O>;
-    readonly many: <const Target extends Targets, const O extends Options = {}>(target: Target, options?: O & StrictOptions<O>) => ToMany<Target, O>;
+    // Overloads, not an optional `options` with a `= {}` default: editors
+    // complete an options object from the default, which offers nothing.
+    readonly one: {
+        /** Declares a to-one relationship to `target`, e.g. `r.one("user")`. */
+        <const Target extends Targets>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+        ): ToOne<Target>;
+        /** Declares a to-one relationship to `target`, e.g. `r.one("user", { required: true })`. */
+        <const Target extends Targets, const O extends OneOptions>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+            /** The relationship object's `links` and `meta`, and `required` for a to-one that is never empty: see {@link OneOptions}. */
+            options: O & OneOptions & StrictOneOptions<O>,
+        ): ToOne<Target, O>;
+    };
+    readonly many: {
+        /** Declares a to-many relationship to `target`, e.g. `r.many("post")`. */
+        <const Target extends Targets>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+        ): ToMany<Target>;
+        /** Declares a to-many relationship to `target`, e.g. `r.many("post", { links: { related: true } })`. */
+        <const Target extends Targets, const O extends Options>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+            /** The relationship object's `links` and `meta`: see {@link Options}. */
+            options: O & Options & StrictOptions<O>,
+        ): ToMany<Target, O>;
+    };
 }
 
 // Makes a link name other than `self` and `related` a type error.
@@ -232,12 +254,11 @@ const Proto = { [TypeId]: TypeId };
  * ```ts
  * Relationship.one("user", { required: true, links: { related: true } })
  * ```
- * @param options - the options
  *
  * @category constructors
  * @since 0.1.0
  */
-export const one = <const Target extends string, const O extends OneOptions = {}>(target: Target, options?: O & StrictOneOptions<O>): ToOne<Target, O> =>
+export const one: Builder<string>["one"] = (target: string, options?: OneOptions) =>
     Object.setPrototypeOf({ _tag: "ToOne", target, options: options ?? {} }, Proto);
 
 /**
@@ -252,7 +273,7 @@ export const one = <const Target extends string, const O extends OneOptions = {}
  * @category constructors
  * @since 0.1.0
  */
-export const many = <const Target extends string, const O extends Options = {}>(target: Target, options?: O & StrictOptions<O>): ToMany<Target, O> =>
+export const many: Builder<string>["many"] = (target: string, options?: Options) =>
     Object.setPrototypeOf({ _tag: "ToMany", target, options: options ?? {} }, Proto);
 
 /**
