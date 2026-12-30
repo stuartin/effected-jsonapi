@@ -2,10 +2,10 @@ import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Config, Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
-import { Api } from "./example/api";
-import * as Middleware from "./lib/Middleware";
-import { PostsLayer } from "./example/posts/posts-handlers";
-import { UsersLayer } from "./example/users/users-handlers";
+import { Api } from "./api";
+import * as Middleware from "effected-jsonapi/Middleware";
+import { PostsLayer } from "./posts/posts-handlers";
+import { UsersLayer } from "./users/users-handlers";
 
 const ApiLayer = HttpApiBuilder.layer(Api).pipe(
     UsersLayer,

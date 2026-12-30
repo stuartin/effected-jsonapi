@@ -24,7 +24,12 @@
 
 Run `bun run check` from the workspace root. Before changing a feature, read its [project guide](.docs/README.md) and the README in the app or package you are changing.
 
-Only work from `./src` directory
+This is a Bun workspace:
+
+- [`packages/lib`](packages/lib) is the library, published as `effected-jsonapi`. Work here unless the task is about the example. Only the modules listed in the `exports` of [`packages/lib/package.json`](packages/lib/package.json) are public: to make another module public, add it there and to the `build` script's entry points.
+- [`apps/example`](apps/example) is an example server that uses the library. It imports the library's public modules (`effected-jsonapi/<Module>`), never its files by relative path, and is never part of the library build.
+
+Run `bun run build` to build the library and `bun run dev` to run the example.
 Only read the `effect-jsonapi` package for inspiration, always implement how the effect library would implent things, specifically Schema
 
 ## Work with Effect
@@ -33,9 +38,9 @@ Before changing Effect code, read the [Effect guidance](.docs/agents/effect-guid
 
 ## Library structure
 
-Everything in `src/lib` is built from the `Definitions`. Each fact has one owning module; other modules call it rather than re-derive it. Before adding a helper, type or schema, read the owning module's exports: it may already exist.
+Everything in `packages/lib/src` is built from the `Definitions`. Each fact has one owning module; other modules call it rather than re-derive it. Before adding a helper, type or schema, read the owning module's exports: it may already exist.
 
-A helper that several modules share, and that no module in the table owns, lives in `src/lib/internal/<file>.ts`, with a lowercase file name, e.g. [`internal/path.ts`](src/lib/internal/path.ts). Internal files aren't public API.
+A helper that several modules share, and that no module in the table owns, lives in `packages/lib/src/internal/<file>.ts`, with a lowercase file name, e.g. [`internal/path.ts`](packages/lib/src/internal/path.ts). Internal files aren't public API.
 
 ```
 Registry.make → .relationships → Definitions                        (the contract: schemas only)
@@ -49,17 +54,17 @@ Registry.make → .relationships → Definitions                        (the con
 
 | Module                                          | Owns                                                                                                                                                             |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`JsonApi`](src/lib/JsonApi.ts)                 | The spec: its schemas, query parameter codecs and server rules (`JsonApiBehaviour`). The only module that links to jsonapi.org. Depends on nothing in `src/lib`. |
-| [`Definition`](src/lib/Definition.ts)           | The configuration types and every fact about one definition, including its validation.                                                                           |
-| [`Relationship`](src/lib/Relationship.ts)       | To-one and to-many relationships, and the `Builder` that `Registry` narrows to its types.                                                                        |
-| [`QueryParameters`](src/lib/QueryParameters.ts) | Query parameter options, their decoded and encoded types, and their schema, from the `Definitions`.                                                              |
-| [`Pagination`](src/lib/Pagination.ts)           | Strategies: the `page` members, and the links and `meta.page` of a page.                                                                                         |
-| [`Resource`](src/lib/Resource.ts)               | The schemas of each resource, from the `Definitions`.                                                                                                            |
-| [`Serializer`](src/lib/Serializer.ts)           | Documents built from models: links, meta, `included`, sparse fieldsets and pagination, from the `Definitions` and the functions given to `Serializer.make`.      |
-| [`Registry`](src/lib/Registry.ts)               | Collecting the `Definitions`. Builds its resources lazily, on first read of `resources`.                                                                         |
-| [`Errors`](src/lib/Errors.ts)                   | The error class factory and the error classes.                                                                                                                   |
-| [`Middleware`](src/lib/Middleware.ts)           | The error document, content negotiation and `application/json` middleware.                                                                                       |
-| [`MediaType`](src/lib/MediaType.ts)             | The JSON:API media type, its `HttpApi` encoding (which `Resource` and `Errors` apply) and parsing media type headers.                                            |
+| [`JsonApi`](packages/lib/src/JsonApi.ts)                 | The spec: its schemas, query parameter codecs and server rules (`JsonApiBehaviour`). The only module that links to jsonapi.org. Depends on nothing in `packages/lib/src`. |
+| [`Definition`](packages/lib/src/Definition.ts)           | The configuration types and every fact about one definition, including its validation.                                                                           |
+| [`Relationship`](packages/lib/src/Relationship.ts)       | To-one and to-many relationships, and the `Builder` that `Registry` narrows to its types.                                                                        |
+| [`QueryParameters`](packages/lib/src/QueryParameters.ts) | Query parameter options, their decoded and encoded types, and their schema, from the `Definitions`.                                                              |
+| [`Pagination`](packages/lib/src/Pagination.ts)           | Strategies: the `page` members, and the links and `meta.page` of a page.                                                                                         |
+| [`Resource`](packages/lib/src/Resource.ts)               | The schemas of each resource, from the `Definitions`.                                                                                                            |
+| [`Serializer`](packages/lib/src/Serializer.ts)           | Documents built from models: links, meta, `included`, sparse fieldsets and pagination, from the `Definitions` and the functions given to `Serializer.make`.      |
+| [`Registry`](packages/lib/src/Registry.ts)               | Collecting the `Definitions`. Builds its resources lazily, on first read of `resources`.                                                                         |
+| [`Errors`](packages/lib/src/Errors.ts)                   | The error class factory and the error classes.                                                                                                                   |
+| [`Middleware`](packages/lib/src/Middleware.ts)           | The error document, content negotiation and `application/json` middleware.                                                                                       |
+| [`MediaType`](packages/lib/src/MediaType.ts)             | The JSON:API media type, its `HttpApi` encoding (which `Resource` and `Errors` apply) and parsing media type headers.                                            |
 
 Imports point one way:
 
@@ -93,7 +98,7 @@ Conventions inside `Resource`:
 
 ## Naming
 
-The exports of `src/lib` are the vocabulary: name a new type from the words its owning module already uses, e.g. a new `Resource` member after `Document` / `DocumentCollection`. Follow these conventions:
+The exports of `packages/lib/src` are the vocabulary: name a new type from the words its owning module already uses, e.g. a new `Resource` member after `Document` / `DocumentCollection`. Follow these conventions:
 
 - `JsonApi*` prefix only on types defined by the JSON:API spec.
 - `make`, `is*` guards, `from*`, `default*`, as in Effect; `to*` for a value built from another, e.g. `toId(definition)`, `toDocument(model)`.

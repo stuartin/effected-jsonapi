@@ -1,10 +1,10 @@
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "../api";
-import { hasInclude } from "../../lib/QueryParameters";
 import { db } from "../database";
 import { serializer } from "../serializer";
-import * as JsonApiError from "../../lib/Errors";
+import * as JsonApiError from "effected-jsonapi/Errors";
+import * as QueryParameters from "effected-jsonapi/QueryParameters";
 
 const notFound = (id: string) => new JsonApiError.NotFound({ detail: `Post "${id}" was not found.` })
 
@@ -15,8 +15,8 @@ export const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
                 "get",
                 Effect.fn("posts.get")(function* ({ params, query, request }) {
                     const include = {
-                        author: hasInclude(query, "author") && {
-                            include: { posts: hasInclude(query, "author.posts") },
+                        author: QueryParameters.hasInclude(query, "author") && {
+                            include: { posts: QueryParameters.hasInclude(query, "author.posts") },
                         },
                     }
                     const post = db.query.posts.findFirst({ where: { id: params.id }, include })
@@ -30,8 +30,8 @@ export const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
                 Effect.fn("posts.list")(function* ({ query, request }) {
                     const { number, size } = query.page
                     const include = {
-                        author: hasInclude(query, "author") && {
-                            include: { posts: hasInclude(query, "author.posts") },
+                        author: QueryParameters.hasInclude(query, "author") && {
+                            include: { posts: QueryParameters.hasInclude(query, "author.posts") },
                         },
                     }
                     const posts = db.query.posts.findMany({ where: query.filter, limit: size, offset: (number - 1) * size, include })
@@ -42,8 +42,8 @@ export const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
                 "create",
                 Effect.fn("posts.create")(function* ({ payload, query, request }) {
                     const include = {
-                        author: hasInclude(query, "author") && {
-                            include: { posts: hasInclude(query, "author.posts") },
+                        author: QueryParameters.hasInclude(query, "author") && {
+                            include: { posts: QueryParameters.hasInclude(query, "author.posts") },
                         },
                     }
                     const { attributes, relationships } = payload.data
@@ -59,8 +59,8 @@ export const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
                 "update",
                 Effect.fn("posts.update")(function* ({ params, payload, query, request }) {
                     const include = {
-                        author: hasInclude(query, "author") && {
-                            include: { posts: hasInclude(query, "author.posts") },
+                        author: QueryParameters.hasInclude(query, "author") && {
+                            include: { posts: QueryParameters.hasInclude(query, "author.posts") },
                         },
                     }
                     const { attributes, relationships } = payload.data

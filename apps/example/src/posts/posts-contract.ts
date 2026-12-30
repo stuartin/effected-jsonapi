@@ -1,6 +1,6 @@
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { apiRegistry } from "../resources";
-import * as JsonApiError from "../../lib/Errors"
+import * as JsonApiError from "effected-jsonapi/Errors";
 
 export class PostsGroup extends HttpApiGroup.make("posts")
     .add(

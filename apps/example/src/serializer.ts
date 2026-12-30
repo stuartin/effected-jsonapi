@@ -1,4 +1,4 @@
-import * as Serializer from "../lib/Serializer"
+import * as Serializer from "effected-jsonapi/Serializer";
 import { apiRegistry } from "./resources"
 
 /** The implementation of the contract: the value of each link and meta it declares. */
