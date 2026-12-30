@@ -1,23 +1,22 @@
 {
-  "name": "effect-jsonapi",
-  "module": "index.ts",
+  "name": "@repo/effected-jsonapi",
+  "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "check": "bun check",
-    "dev": "bun run --watch src/index.ts"
+    "dev": "bun run --filter example dev",
+    "build": "bun run --filter effected-jsonapi build",
+    "test": "bun run --filter effected-jsonapi test",
+    "changeset": "changeset",
+    "version-packages": "changeset version"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
-  },
-  "dependencies": {
-    "@effect/platform-bun": "^4.2.2",
-    "effect": "^4.2.2",
-    "effect-jsonapi": "^0.1.0"
-  },
-  "patchedDependencies": {
-    "effect-jsonapi@0.1.0": "patches/effect-jsonapi@0.1.0.patch"
   }
 }

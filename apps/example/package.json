@@ -1,0 +1,14 @@
+{
+  "name": "example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --conditions=source run --watch src/index.ts",
+    "check": "bun check"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "^4.2.2",
+    "effect": "^4.2.2",
+    "effected-jsonapi": "workspace:*"
+  }
+}

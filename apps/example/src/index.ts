@@ -2,13 +2,16 @@ import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Config, Effect, Layer } from "effect";
 import { HttpRouter, HttpStaticServer } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
-import { Middleware } from "effect-jsonapi";
-import { Api } from "./lib/api-contract";
-import { UsersApiHandlers } from "./lib/api-handlers";
+import { Api } from "./api";
+import * as Middleware from "effected-jsonapi/Middleware";
+import { PostsLayer } from "./posts/posts-handlers";
+import { UsersLayer } from "./users/users-handlers";
 
 const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-    Layer.provide(UsersApiHandlers),
-    Layer.provide(Middleware.layer()),
+    UsersLayer,
+    PostsLayer,
+    Layer.provide(Middleware.layerErrorDocument({ includeDetails: true })),
+    Layer.provide(Middleware.layerContentNegotiation()),
 );
 
 const DocsLayer = HttpApiScalar.layerCdn(Api, {
@@ -19,6 +22,7 @@ const DocsLayer = HttpApiScalar.layerCdn(Api, {
 const AllRouteLayers = Layer.mergeAll(
     ApiLayer,
     DocsLayer,
+    Middleware.layerAcceptJson,
 );
 
 const ServerConfig = Config.all({

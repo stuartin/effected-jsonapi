@@ -1,7 +1,7 @@
 import { Schema } from "effect"
-import * as Pagination from "../lib/Pagination"
-import * as QueryParameters from "../lib/QueryParameters"
-import * as Registry from "../lib/Registry"
+import * as Pagination from "effected-jsonapi/Pagination";
+import * as QueryParameters from "effected-jsonapi/QueryParameters";
+import * as Registry from "effected-jsonapi/Registry";
 import { PostSchema } from "./posts/posts-schema"
 import { UserSchema } from "./users/users-schema"
 

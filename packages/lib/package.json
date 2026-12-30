@@ -1,0 +1,76 @@
+{
+  "name": "effected-jsonapi",
+  "version": "0.0.0",
+  "description": "An effect implementation of json:api using Schema for documents, resources, and HttpApi middleware.",
+  "keywords": [
+    "jsonapi",
+    "json-api",
+    "effect",
+    "effect-ts",
+    "schema",
+    "httpapi",
+    "rest",
+    "api"
+  ],
+  "license": "MIT",
+  "author": "stuartin",
+  "homepage": "https://github.com/stuartin/effected-jsonapi#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stuartin/effected-jsonapi.git",
+    "directory": "packages/lib"
+  },
+  "bugs": {
+    "url": "https://github.com/stuartin/effected-jsonapi/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    "./Errors": {
+      "source": "./src/Errors.ts",
+      "types": "./dist/Errors.d.ts",
+      "default": "./dist/Errors.js"
+    },
+    "./Middleware": {
+      "source": "./src/Middleware.ts",
+      "types": "./dist/Middleware.d.ts",
+      "default": "./dist/Middleware.js"
+    },
+    "./Pagination": {
+      "source": "./src/Pagination.ts",
+      "types": "./dist/Pagination.d.ts",
+      "default": "./dist/Pagination.js"
+    },
+    "./QueryParameters": {
+      "source": "./src/QueryParameters.ts",
+      "types": "./dist/QueryParameters.d.ts",
+      "default": "./dist/QueryParameters.js"
+    },
+    "./Registry": {
+      "source": "./src/Registry.ts",
+      "types": "./dist/Registry.d.ts",
+      "default": "./dist/Registry.js"
+    },
+    "./Serializer": {
+      "source": "./src/Serializer.ts",
+      "types": "./dist/Serializer.d.ts",
+      "default": "./dist/Serializer.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build ./src/Errors.ts ./src/Middleware.ts ./src/Pagination.ts ./src/QueryParameters.ts ./src/Registry.ts ./src/Serializer.ts --root src --outdir dist --chunk-naming \"chunks/[name]-[hash].[ext]\" --target node --format esm --splitting --packages external --sourcemap=linked --dts && rm -f dist/**/*.aot.ts",
+    "check": "bun check",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.2"
+  }
+}

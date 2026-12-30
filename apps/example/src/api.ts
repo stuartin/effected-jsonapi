@@ -1,5 +1,5 @@
 import { HttpApi, HttpApiClient } from "effect/http-api";
-import * as Middleware from "../lib/Middleware";
+import * as Middleware from "effected-jsonapi/Middleware";
 import { PostsGroup } from "./posts/posts-contract";
 import { UsersGroup } from "./users/users-contract";
 import { Effect } from "effect";
