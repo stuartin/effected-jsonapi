@@ -33,9 +33,9 @@ jobs:
         id: version
         run: |
           version="${TAG##*@}"
-          actual="$(jq -r .version packages/core/package.json)"
+          actual="$(jq -r .version packages/lib/package.json)"
           if [ "$version" != "$actual" ]; then
-            echo "::error::$TAG does not match packages/core/package.json version $actual"
+            echo "::error::$TAG does not match packages/lib/package.json version $actual"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -65,5 +65,4 @@ jobs:
             echo "effected-jsonapi@$VERSION is already on npm; skipping."
             exit 0
           fi
-          # bun build --library writes a publishable package.json into dist/
-          npm publish ./packages/lib/dist --access public
+          npm publish ./packages/lib --access public

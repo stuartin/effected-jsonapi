@@ -2,10 +2,9 @@ name: Version
 
 # On main:
 # - While changesets are pending, opens/updates the "version packages" PR.
-# - Once that PR is merged, runs `changeset git-tag` (e.g. @tfeditor/core@0.1.0,
-#   @tfeditor/cli@0.1.0). The action pushes the tags and creates a GitHub
-#   release for each, with notes from the package's CHANGELOG.md. The tags
-#   trigger release-core.yml / release-cli.yml.
+# - Once that PR is merged, runs `changeset git-tag` (e.g. effected-jsonapi@0.1.0).
+#   The action pushes the tag and creates a GitHub release, with notes from the
+#   package's CHANGELOG.md. The tag triggers release.yml.
 on:
   push:
     branches: [main]
