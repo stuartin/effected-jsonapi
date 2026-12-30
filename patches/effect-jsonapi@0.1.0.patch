@@ -1,0 +1,227 @@
+diff --git a/dist/JsonApiError.js b/dist/JsonApiError.js
+index ab23dbcf55f273593361a21e14dee1951a047a0e..a13550e0664ef5032482af91f423283f94c98414 100644
+--- a/dist/JsonApiError.js
++++ b/dist/JsonApiError.js
+@@ -138,7 +138,7 @@ const defaultErrorObject = (status, title, error) => ({
+  * Effect.fail(BadRequest.of({ detail: "Unsupported query parameter: foo" }));
+  * ```
+  */
+-export class BadRequest extends Schema.ErrorClass("effect-jsonapi/JsonApiError/BadRequest")({
++export class BadRequest extends Schema.Error("effect-jsonapi/JsonApiError/BadRequest")({
+     _tag: Schema.tagDefaultOmit("JsonApiBadRequest"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("BadRequest", 400, "Bad Request")) {
+@@ -156,7 +156,7 @@ export class BadRequest extends Schema.ErrorClass("effect-jsonapi/JsonApiError/B
+  * Effect.fail(Unauthorized.of());
+  * ```
+  */
+-export class Unauthorized extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Unauthorized")({
++export class Unauthorized extends Schema.Error("effect-jsonapi/JsonApiError/Unauthorized")({
+     _tag: Schema.tagDefaultOmit("JsonApiUnauthorized"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("Unauthorized", 401, "Unauthorized")) {
+@@ -174,7 +174,7 @@ export class Unauthorized extends Schema.ErrorClass("effect-jsonapi/JsonApiError
+  * Effect.fail(Forbidden.of({ detail: "Client-generated ids are not allowed." }));
+  * ```
+  */
+-export class Forbidden extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Forbidden")({
++export class Forbidden extends Schema.Error("effect-jsonapi/JsonApiError/Forbidden")({
+     _tag: Schema.tagDefaultOmit("JsonApiForbidden"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("Forbidden", 403, "Forbidden")) {
+@@ -192,7 +192,7 @@ export class Forbidden extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Fo
+  * Effect.fail(NotFound.of({ detail: "Article 1 does not exist." }));
+  * ```
+  */
+-export class NotFound extends Schema.ErrorClass("effect-jsonapi/JsonApiError/NotFound")({
++export class NotFound extends Schema.Error("effect-jsonapi/JsonApiError/NotFound")({
+     _tag: Schema.tagDefaultOmit("JsonApiNotFound"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("NotFound", 404, "Not Found")) {
+@@ -213,7 +213,7 @@ export class NotFound extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Not
+  * Effect.fail(NotAcceptable.of());
+  * ```
+  */
+-export class NotAcceptable extends Schema.ErrorClass("effect-jsonapi/JsonApiError/NotAcceptable")({
++export class NotAcceptable extends Schema.Error("effect-jsonapi/JsonApiError/NotAcceptable")({
+     _tag: Schema.tagDefaultOmit("JsonApiNotAcceptable"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("NotAcceptable", 406, "Not Acceptable")) {
+@@ -231,7 +231,7 @@ export class NotAcceptable extends Schema.ErrorClass("effect-jsonapi/JsonApiErro
+  * Effect.fail(Conflict.of({ detail: "A resource with this id already exists." }));
+  * ```
+  */
+-export class Conflict extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Conflict")({
++export class Conflict extends Schema.Error("effect-jsonapi/JsonApiError/Conflict")({
+     _tag: Schema.tagDefaultOmit("JsonApiConflict"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("Conflict", 409, "Conflict")) {
+@@ -252,7 +252,7 @@ export class Conflict extends Schema.ErrorClass("effect-jsonapi/JsonApiError/Con
+  * Effect.fail(UnsupportedMediaType.of());
+  * ```
+  */
+-export class UnsupportedMediaType extends Schema.ErrorClass("effect-jsonapi/JsonApiError/UnsupportedMediaType")({
++export class UnsupportedMediaType extends Schema.Error("effect-jsonapi/JsonApiError/UnsupportedMediaType")({
+     _tag: Schema.tagDefaultOmit("JsonApiUnsupportedMediaType"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("UnsupportedMediaType", 415, "Unsupported Media Type")) {
+@@ -275,7 +275,7 @@ export class UnsupportedMediaType extends Schema.ErrorClass("effect-jsonapi/Json
+  * );
+  * ```
+  */
+-export class UnprocessableContent extends Schema.ErrorClass("effect-jsonapi/JsonApiError/UnprocessableContent")({
++export class UnprocessableContent extends Schema.Error("effect-jsonapi/JsonApiError/UnprocessableContent")({
+     _tag: Schema.tagDefaultOmit("JsonApiUnprocessableContent"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("UnprocessableContent", 422, "Unprocessable Content")) {
+@@ -293,7 +293,7 @@ export class UnprocessableContent extends Schema.ErrorClass("effect-jsonapi/Json
+  * Effect.fail(InternalServerError.of());
+  * ```
+  */
+-export class InternalServerError extends Schema.ErrorClass("effect-jsonapi/JsonApiError/InternalServerError")({
++export class InternalServerError extends Schema.Error("effect-jsonapi/JsonApiError/InternalServerError")({
+     _tag: Schema.tagDefaultOmit("JsonApiInternalServerError"),
+     ...statusErrorFields,
+ }, statusErrorAnnotations("InternalServerError", 500, "Internal Server Error")) {
+diff --git a/dist/MediaType.js b/dist/MediaType.js
+index 895710dd91a1f04be81159403ed67645bf557ab0..f58b68209283bf03037dea981898b154096320f4 100644
+--- a/dist/MediaType.js
++++ b/dist/MediaType.js
+@@ -1,5 +1,5 @@
+ import { Schema } from "effect";
+-import { HttpApiSchema } from "effect/unstable/httpapi";
++import { HttpApiSchema } from "effect/http-api";
+ import { Uri } from "./Uri.js";
+ /**
+  * The JSON:API media type required for JSON:API request and response bodies.
+diff --git a/dist/Middleware.d.ts b/dist/Middleware.d.ts
+index ac5f62f0c03661dc65632e3a38e9dd4f53ec2c82..2cc25d15d5b2aeee1de70e43c6dc8257b8161ca2 100644
+--- a/dist/Middleware.d.ts
++++ b/dist/Middleware.d.ts
+@@ -1,5 +1,5 @@
+ import { Layer } from "effect";
+-import { HttpApiError, HttpApiMiddleware } from "effect/unstable/httpapi";
++import { HttpApiError, HttpApiMiddleware } from "effect/http-api";
+ import { BadRequest, type ErrorObject, NotAcceptable, UnsupportedMediaType } from "./JsonApiError.js";
+ /**
+  * Options for the JSON:API content negotiation middleware.
+diff --git a/dist/Middleware.js b/dist/Middleware.js
+index f25161560fbf584347a042692f40003fe944a026..6a01a6fe530f3ffcb67dfa9ef6733d532f0b08c5 100644
+--- a/dist/Middleware.js
++++ b/dist/Middleware.js
+@@ -1,6 +1,6 @@
+ import { Effect, Layer, SchemaIssue } from "effect";
+-import { HttpServerRequest } from "effect/unstable/http";
+-import { HttpApiError, HttpApiMiddleware } from "effect/unstable/httpapi";
++import { HttpServerRequest } from "effect/http";
++import { HttpApiError, HttpApiMiddleware } from "effect/http-api";
+ import { BadRequest, NotAcceptable, UnsupportedMediaType, } from "./JsonApiError.js";
+ import { negotiateJsonApiAccept, validateJsonApiContentType } from "./MediaType.js";
+ /**
+@@ -174,7 +174,7 @@ export const errorObjectsFromSchemaError = (error) => collectLeaves(error.cause.
+     return {
+         status: "400",
+         title: "Bad Request",
+-        detail: `Invalid ${requestPart(error.kind)}: ${String(leaf.issue)}`,
++        detail: `Invalid ${requestPart(error.kind)}: ${SchemaIssue.defaultFormatter(leaf.issue)}`,
+         ...(source === undefined ? {} : { source }),
+     };
+ });
+diff --git a/dist/Query.js b/dist/Query.js
+index d914de2eccfe8315fc6f706ba03d047a6bfffac8..df8200c05fec2b87e2e817b44ab3eed10570aea5 100644
+--- a/dist/Query.js
++++ b/dist/Query.js
+@@ -128,7 +128,7 @@ export const classifyQueryParameterName = (name) => {
+     }
+     return "invalid";
+ };
+-const invalidParameter = (name, message) => new SchemaIssue.Pointer([name], new SchemaIssue.InvalidValue(Option.none(), { message }));
++const invalidParameter = (name, message) => new SchemaIssue.Pointer([name], new SchemaIssue.InvalidValue({ message }));
+ const reachableResourcesByType = (root) => {
+     const reachable = new Map();
+     const queue = [root];
+@@ -201,7 +201,40 @@ export const schema = (resource, options = {}) => {
+     const fieldsEnabled = options.fields ?? true;
+     const includeEnabled = options.include ?? Object.keys(resource.relationships).length > 0;
+     const pageStrategy = options.page;
+-    const Encoded = Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String), Schema.Undefined]));
++    const QueryRecord = Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String), Schema.Undefined]));
++    // Known parameters are declared as named optional keys so OpenAPI generators
++    // emit them as query parameters; the record rest still accepts dynamic keys
++    // (filter[...], extension parameters) for the decoder to validate.
++    const parameter = (description) => Schema.optionalKey(Schema.String.annotate({ description }));
++    const knownParameters = () => {
++        const properties = {};
++        if (includeEnabled) {
++            properties["include"] = parameter(`Comma-separated relationship paths to include in the response (max depth ${maxIncludeDepth}). Relationships: ${Object.keys(resource.relationships).join(", ")}`);
++        }
++        if (fieldsEnabled) {
++            for (const [type, target] of reachableResourcesByType(resource)) {
++                properties[`fields[${type}]`] = parameter(`Comma-separated sparse fieldset for "${type}" resources. Fields: ${[...resourceFieldNames(target)].join(", ")}`);
++            }
++        }
++        if (sortFields !== undefined) {
++            properties["sort"] = parameter(`Comma-separated sort fields; prefix a field with "-" for descending order. Fields: ${[...sortFields].join(", ")}`);
++        }
++        if (pageStrategy !== undefined) {
++            for (const key of pageStrategy.keys) {
++                properties[`page[${key}]`] = parameter(`Pagination parameter "${key}".`);
++            }
++        }
++        return properties;
++    };
++    let Encoded;
++    try {
++        Encoded = Schema.StructWithRest(Schema.Struct(knownParameters()), [QueryRecord]);
++    }
++    catch {
++        // Relationship thunks may not resolve yet when called during module
++        // initialization of mutually recursive resources; fall back to the record.
++        Encoded = QueryRecord;
++    }
+     const Decoded = Schema.Struct({
+         include: Schema.Array(Schema.String),
+         fields: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+@@ -329,16 +362,16 @@ export const schema = (resource, options = {}) => {
+             catch (error) {
+                 issues.push(new SchemaIssue.Pointer(["page"], Schema.isSchemaError(error)
+                     ? error.issue
+-                    : new SchemaIssue.InvalidValue(Option.some(pageParameters), {
++                    : new SchemaIssue.InvalidValue({
+                         message: "Invalid page parameters",
+-                    })));
++                    }, pageParameters)));
+             }
+         }
+         if (issues.length === 1) {
+             return yield* Effect.fail(issues[0]);
+         }
+         if (issues.length > 1) {
+-            return yield* Effect.fail(new SchemaIssue.Composite(Encoded.ast, Option.some(input), issues));
++            return yield* Effect.fail(new SchemaIssue.Composite(Encoded.ast, issues, input));
+         }
+         return { include, fields, sort, page, filter };
+     });
+@@ -360,9 +393,9 @@ export const schema = (resource, options = {}) => {
+                 try: () => Schema.encodeUnknownSync(pageStrategy.schema)(decoded.page),
+                 catch: (error) => Schema.isSchemaError(error)
+                     ? error.issue
+-                    : new SchemaIssue.InvalidValue(Option.some(decoded.page), {
++                    : new SchemaIssue.InvalidValue({
+                         message: "Invalid page value",
+-                    }),
++                    }, decoded.page),
+             });
+             for (const [key, value] of Object.entries(encoded)) {
+                 if (value !== undefined) {
+@@ -377,8 +410,8 @@ export const schema = (resource, options = {}) => {
+         return output;
+     });
+     return Encoded.pipe(Schema.decodeTo(Decoded, {
+-        decode: SchemaGetter.transformOrFail((input) => decode(input)),
+-        encode: SchemaGetter.transformOrFail((decoded) => encode(decoded)),
++        decode: SchemaGetter.transformEffect((input) => decode(input)),
++        encode: SchemaGetter.transformEffect((decoded) => encode(decoded)),
+     })).annotate({
+         identifier: `${resource.type}.query`,
+         description: `JSON:API fetch query parameters for the "${resource.type}" resource.`,
