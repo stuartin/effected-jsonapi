@@ -1,23 +1,22 @@
-# effect-jsonapi
+<h1 align="center">effected-jsonapi</h1>
 
-To install dependencies:
+<p align="center">json:api implementation using effect</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/effected-jsonapi"><img alt="npm" src="https://img.shields.io/npm/v/effected-jsonapi?label=effected-jsonapi"></a>
+</p>
+
+## Packages
+
+| Package                            | Description                          |
+| ---------------------------------- | ------------------------------------ |
+| [`effected-jsonapi`](packages/lib) | json:api implementation using effect |
+
+## Development
 
 ```bash
 bun install
+bun run build  # bun run build
+bun run check  # bun run check
+bun run test   # bun run test
 ```
-
-To run:
-
-```bash
-bun dev
-```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun lint` to find problems in the code and `bun fmt` to format it.
-
-This project was created using `bun init` in bun v1.5.0. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
