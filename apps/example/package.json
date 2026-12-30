@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --conditions=source run --watch src/index.ts"
+    "dev": "bun --conditions=source run --watch src/index.ts",
+    "check": "bun check"
   },
   "dependencies": {
     "@effect/platform-bun": "^4.2.2",

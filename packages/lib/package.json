@@ -39,7 +39,8 @@
     }
   },
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/Errors.ts ./src/Middleware.ts ./src/Pagination.ts ./src/QueryParameters.ts ./src/Registry.ts ./src/Serializer.ts --root src --outdir dist --chunk-naming \"chunks/[name]-[hash].[ext]\" --target node --format esm --splitting --packages external --sourcemap=linked --dts && rm -f dist/**/*.aot.ts"
+    "build": "rm -rf dist && bun build ./src/Errors.ts ./src/Middleware.ts ./src/Pagination.ts ./src/QueryParameters.ts ./src/Registry.ts ./src/Serializer.ts --root src --outdir dist --chunk-naming \"chunks/[name]-[hash].[ext]\" --target node --format esm --splitting --packages external --sourcemap=linked --dts && rm -f dist/**/*.aot.ts",
+    "check": "bun check"
   },
   "peerDependencies": {
     "effect": "^4.2.2"
