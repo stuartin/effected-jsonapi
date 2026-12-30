@@ -1,5 +1,11 @@
 # effected-jsonapi
 
+## 0.0.3
+
+### Patch Changes
+
+- d432014: update README.md files
+
 ## 0.0.2
 
 ### Patch Changes
