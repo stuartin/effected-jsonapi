@@ -1,5 +1,5 @@
 {
-  "name": "effect-jsonapi",
+  "name": "effected-jsonapi",
   "module": "index.ts",
   "type": "module",
   "scripts": {
@@ -7,17 +7,13 @@
     "dev": "bun run --watch src/index.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@effect/platform-bun": "^4.2.2"
   },
   "peerDependencies": {
     "typescript": "^7"
   },
   "dependencies": {
-    "@effect/platform-bun": "^4.2.2",
-    "effect": "^4.2.2",
-    "effect-jsonapi": "^0.1.0"
-  },
-  "patchedDependencies": {
-    "effect-jsonapi@0.1.0": "patches/effect-jsonapi@0.1.0.patch"
+    "effect": "^4.2.2"
   }
 }
