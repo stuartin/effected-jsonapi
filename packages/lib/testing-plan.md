@@ -272,7 +272,7 @@ Every model with a `TypeId` gets one guard test in its module: true for a value 
 3. `content-negotiation.test.ts`, to prove the fixture, `Client` and grouping work end to end.
 4. `coverage.test.ts`. It fails at first and lists every missing pair: that list is the backlog.
 5. The remaining conformance files, one spec chapter at a time.
-6. Module and type tests, starting with `Serializer.test-d.ts` (done) and the `JsonApi` codecs.
+6. Module and type tests (done): `src/<Module>.test.ts` for every module but `Middleware`, whose behaviour is all in the conformance suite; and `.test-d.ts` for `Serializer`, `Registry`, `Relationship` and `QueryParameters`.
 
 ## Open questions
 
