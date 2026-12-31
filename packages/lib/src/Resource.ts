@@ -106,10 +106,11 @@ export type Resources<D extends Definition.Definitions> = { readonly [T in keyof
 type Linkage<D extends Definition.Definitions, T extends keyof D, K extends keyof D[T]["relationships"]> =
     Relationship.Linkage<D[T]["relationships"][K], Resource<D, Relationship.Target<D, T, K>>["Identifier"]>;
 
-// The relationships of a response, each with the `links` and `meta` it declares.
+// The relationships of a response, each with the `links` and `meta` it
+// declares, and its linkage unless it has `data: false`.
 type Relationships<D extends Definition.Definitions, T extends keyof D> = {
     readonly [K in keyof D[T]["relationships"]]: JsonApi.JsonApiRelationship<
-        Linkage<D, T, K>,
+        Relationship.HasData<D[T]["relationships"][K]> extends true ? Linkage<D, T, K> : undefined,
         Definition.Links<D[T]["relationships"][K]["options"]>,
         Definition.Meta<D[T]["relationships"][K]["options"]>
     >;
@@ -177,16 +178,20 @@ const toIdentifier = (definition: Definition.Definition, type: string) =>
         .annotate(annotations(type, "Identifier", `A JSON:API resource identifier object for the "${type}" resource.`));
 
 /**
- * The relationship object of `r`: `{ data }`, with the linkage of `r` (see
- * {@link Relationship.toLinkage}). In a response it has the `links` and
- * `meta` that `r` declares; in a request, only `data`. Requests set
- * relationships like responses show them: `null` removes a to-one, and a
- * to-many array replaces the whole set.
+ * The relationship object of `r` in a request: only `{ data }`, with the
+ * linkage of `r` (see {@link Relationship.toLinkage}), even with `data: false`.
+ * Requests set relationships like responses show them: `null` removes a
+ * to-one, and a to-many array replaces the whole set.
  *
  * See {@link JsonApi.JsonApiBehaviour.UpdateRelationships}.
  */
-const toRelationship = (r: Relationship.Relationship, target: Schema.Top, members?: ReturnType<typeof Definition.toObjectMembers>) =>
-    JsonApi.JsonApiRelationship(Relationship.toLinkage(r, target), members);
+const toRequestRelationship = (r: Relationship.Relationship, target: Schema.Top) =>
+    JsonApi.JsonApiRelationship(Relationship.toLinkage(r, target));
+
+// The relationship object of `r` in a response: the `links` and `meta` that
+// `r` declares, and its linkage as `data` unless it has `data: false`.
+const toResponseRelationship = (r: Relationship.Relationship, target: Schema.Top) =>
+    JsonApi.JsonApiRelationship(Relationship.hasData(r) ? Relationship.toLinkage(r, target) : undefined, Definition.toObjectMembers(r.options));
 
 // The resource object of every type, its identifier, and `included`, the union
 // of every resource object. Other types point to these, so each is built once:
@@ -202,7 +207,7 @@ interface ResourceObjectSchemas {
 const toResourceObjectSchemas = (definitions: Definition.Definitions): ResourceObjectSchemas => {
     const identifiers = Record.map(definitions, toIdentifier);
     const relationships = Record.map(definitions, (definition) =>
-        Record.map(definition.relationships, (r) => toRelationship(r, identifiers[r.target]!, Definition.toObjectMembers(r.options))));
+        Record.map(definition.relationships, (r) => toResponseRelationship(r, identifiers[r.target]!)));
     const resourceObjects = Record.map(definitions, (definition, type) =>
         JsonApi.JsonApiResourceObject(
             type,
@@ -232,7 +237,7 @@ const toResource = (definitions: Definition.Definitions, schemas: ResourceObject
     const Id = Definition.toId(definition);
     const attributes = Definition.toAttributes(definition);
     const ResourceObject = schemas.resourceObjects[type]!;
-    const requestRelationships = Record.map(definition.relationships, (r) => toRelationship(r, schemas.identifiers[r.target]!));
+    const requestRelationships = Record.map(definition.relationships, (r) => toRequestRelationship(r, schemas.identifiers[r.target]!));
 
     const jsonapi = Definition.toJsonapi(definition);
     const response = (data: Schema.Top, members: ReturnType<typeof toCollectionMembers>, name: string, description: string) =>

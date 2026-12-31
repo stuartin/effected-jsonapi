@@ -17,15 +17,27 @@ const TypeId = "~jsonapi/Relationship";
 
 /**
  * The `links` and `meta` a relationship object declares, e.g.
- * `{ links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }`.
- * The values come from the `Serializer`.
+ * `{ links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }`,
+ * and whether responses send its `data`. The values come from the `Serializer`.
  *
  * See {@link JsonApi.JsonApiRelationship}.
  *
  * @category options
  * @since 0.1.0
  */
-export type Options = Definition.ObjectOptions<JsonApi.JsonApiRelationshipLinkName["Type"]>;
+export interface Options extends Definition.ObjectOptions<JsonApi.JsonApiRelationshipLinkName["Type"]> {
+    /**
+     * Set to `false` to leave the resource linkage out of responses: the
+     * relationship object has only its `links` and `meta`, e.g. a large to-many
+     * fetched through its `related` link.
+     *
+     * @remarks
+     * Defaults to `true`. With `false`, it must declare `links` or `meta` (see
+     * {@link JsonApi.JsonApiBehaviour.RelationshipObjectMembers}), `include`
+     * can't name it, and models needn't hold it. Requests still set it with `data`.
+     */
+    readonly data?: boolean | undefined;
+}
 
 /**
  * The options of a to-one relationship: {@link Options}, and `required`.
@@ -107,7 +119,7 @@ export interface Builder<Targets extends string> {
         <const Target extends Targets, const O extends OneOptions>(
             /** The resource type it points to, e.g. `"user"`. */
             target: Target,
-            /** The relationship object's `links` and `meta`, and `required` for a to-one that is never empty: see {@link OneOptions}. */
+            /** The relationship object's `links` and `meta`, `data: false` to leave its linkage out of responses, and `required` for a to-one that is never empty: see {@link OneOptions}. */
             options: O & OneOptions & StrictOneOptions<O>,
         ): ToOne<Target, O>;
     };
@@ -121,14 +133,14 @@ export interface Builder<Targets extends string> {
         <const Target extends Targets, const O extends Options>(
             /** The resource type it points to, e.g. `"user"`. */
             target: Target,
-            /** The relationship object's `links` and `meta`: see {@link Options}. */
+            /** The relationship object's `links` and `meta`, and `data: false` to leave its linkage out of responses: see {@link Options}. */
             options: O & Options & StrictOptions<O>,
         ): ToMany<Target, O>;
     };
 }
 
 // Makes a link name other than `self` and `related` a type error.
-type StrictOptions<O> = Definition.StrictObjectOptions<O, JsonApi.JsonApiRelationshipLinkName["Type"]>;
+type StrictOptions<O> = Definition.StrictObjectOptions<Omit<O, "data">, JsonApi.JsonApiRelationshipLinkName["Type"]>;
 
 // `StrictOptions`, with `required` allowed too.
 type StrictOneOptions<O> = StrictOptions<Omit<O, "required">>;
@@ -157,6 +169,24 @@ export type Target<
  * @since 0.1.0
  */
 export type IsRequired<R> = R extends ToOne<string, { readonly required: true }> ? true : false;
+
+/**
+ * Whether responses send the linkage of relationship `R`: `false` only when
+ * it sets `data: false`. See {@link Options}.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type HasData<R> = R extends { readonly options: { readonly data: false } } ? false : true;
+
+/**
+ * The names of the relationships whose linkage responses send, and so that
+ * `include` can name: all but those with `data: false`.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type DataNames<Rs> = { [K in keyof Rs]: HasData<Rs[K]> extends true ? K : never }[keyof Rs];
 
 /**
  * The linkage schema of relationship `R`, from the `Identifier` schema of its
@@ -223,6 +253,15 @@ export const isToMany = <Target extends string>(self: Relationship<Target>): sel
  */
 export const isRequired = <Target extends string>(self: Relationship<Target>): boolean =>
     isToOne(self) && self.options.required === true;
+
+/**
+ * Returns `true` if responses send the relationship's linkage: unless it sets
+ * `data: false`. See {@link HasData}.
+ *
+ * @category guards
+ * @since 0.1.0
+ */
+export const hasData = <Target extends string>(self: Relationship<Target>): boolean => self.options.data !== false;
 
 // =============================================================================
 // Utilities

@@ -41,6 +41,8 @@ const TypeId = "~jsonapi/Serializer";
  *
  * - A relationship that is left out (`undefined`) is not sent, `links` and
  *   `meta` included. See {@link JsonApi.JsonApiBehaviour.IncludedResources}.
+ * - A relationship with `data: false` isn't part of the model: its `links`
+ *   and `meta` are always sent.
  *
  * @category models
  * @since 0.1.0
@@ -64,13 +66,14 @@ type IncludeTree<Include> = [NonNullable<Include>] extends [never] ? {} : NonNul
 // The keys that `I` requires.
 type RequiredKeys<I> = { [K in keyof I]-?: {} extends Pick<I, K> ? never : K }[keyof I];
 
-// The relationships of a model of `T`, by `I`: see `Model`.
+// The relationships of a model of `T`, by `I`: see `Model`. Those with
+// `data: false` aren't read from the model.
 type Relationships<D extends Definition.Definitions, T extends keyof D, I> =
     & {
-        readonly [K in keyof D[T]["relationships"] & RequiredKeys<I>]: Related<D, T, K, Model<D, Relationship.Target<D, T, K>, I[K & keyof I]>>;
+        readonly [K in Relationship.DataNames<D[T]["relationships"]> & RequiredKeys<I>]: Related<D, T, K, Model<D, Relationship.Target<D, T, K>, I[K & keyof I]>>;
     }
     & {
-        readonly [K in Exclude<keyof D[T]["relationships"], RequiredKeys<I>>]?: Related<D, T, K, K extends keyof I
+        readonly [K in Exclude<Relationship.DataNames<D[T]["relationships"]>, RequiredKeys<I>>]?: Related<D, T, K, K extends keyof I
             ? Model<D, Relationship.Target<D, T, K>, I[K]>
             // A full model is a `ModelId` too. Not `Model | ModelId`: that
             // recursive union is too slow for TypeScript to check.
@@ -200,7 +203,11 @@ export type ResourceOptions<D extends Definition.Definitions, T extends keyof D 
     & Member<"resource", ObjectFunctions<D[T]["resource"], ResourceArgs<D, T>>>
     & Member<"relationships", {
         readonly [K in keyof D[T]["relationships"] as IsEmpty<ObjectFunctions<D[T]["relationships"][K]["options"], {}>> extends true ? never : K]:
-        ObjectFunctions<D[T]["relationships"][K]["options"], RelationshipArgs<D, T, K>>;
+        ObjectFunctions<
+            D[T]["relationships"][K]["options"],
+            // Without linkage there are no `related` identifiers.
+            Relationship.HasData<D[T]["relationships"][K]> extends true ? RelationshipArgs<D, T, K> : ResourceArgs<D, T>
+        >;
     }>;
 
 /**
@@ -216,7 +223,8 @@ export interface ResourceArgs<D extends Definition.Definitions, T extends keyof 
 
 /**
  * What the functions of a relationship object get: the owner `model` and the
- * `related` identifiers.
+ * `related` identifiers. A relationship with `data: false` gets the
+ * {@link ResourceArgs}, the `model` only.
  *
  * @category options
  * @since 0.1.0
@@ -281,7 +289,7 @@ interface MemberDocs {
     readonly document: unknown;
     /** The links and meta of each resource object, in `data` and `included`. */
     readonly resource: unknown;
-    /** The links and meta of each relationship object, by name. They run only for a relationship that is loaded. */
+    /** The links and meta of each relationship object, by name. They run only for a relationship that is loaded, or one with `data: false`. */
     readonly relationships: unknown;
     /** A value for each declared link: its path, or `null` when the link is unavailable. */
     readonly links: unknown;
@@ -424,8 +432,14 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
             .map((name) => [name, model[name]]));
         const relationships: { [name: string]: unknown } = {};
         for (const [name, r] of Object.entries(definitions[type]!.relationships)) {
+            if (!selected(name)) continue;
+            // No linkage: only the `links` and `meta`, whether or not the model holds it.
+            if (!Relationship.hasData(r)) {
+                relationships[name] = relationshipMembers[type]![name]!({ model });
+                continue;
+            }
             const related = model[name];
-            if (related === undefined || !selected(name)) continue;
+            if (related === undefined) continue;
             const data = Relationship.isToOne(r)
                 ? (related === null ? null : identifierOf(r.target, related))
                 : toArray(related).map((other) => identifierOf(r.target, other));

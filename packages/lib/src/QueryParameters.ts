@@ -12,7 +12,7 @@ import * as Definition from "./Definition";
 import * as Path from "./internal/path";
 import * as JsonApi from "./JsonApi";
 import * as Pagination from "./Pagination";
-import type * as Relationship from "./Relationship";
+import * as Relationship from "./Relationship";
 
 // =============================================================================
 // Options
@@ -228,7 +228,7 @@ export type Encoded<D extends Definition.Definitions, T extends keyof D & string
  * @since 0.1.0
  */
 export type Include<D extends Definition.Definitions, T extends keyof D, Depth extends number> = Depth extends 0 ? {} : {
-    readonly [K in keyof D[T]["relationships"]]?: Include<D, Relationship.Target<D, T, K>, Prev[Depth]>;
+    readonly [K in Relationship.DataNames<D[T]["relationships"]>]?: Include<D, Relationship.Target<D, T, K>, Prev[Depth]>;
 };
 
 /**
@@ -340,8 +340,8 @@ type Prev = [0, 0, ...typeof depths];
 
 // The types with `fields[TYPE]`: `T`, and the types it can include `Depth` deep.
 type FieldTypes<D extends Definition.Definitions, T extends keyof D & string, Depth extends number> = T | (Depth extends 0 ? never : {
-    [K in keyof D[T]["relationships"]]: FieldTypes<D, Relationship.Target<D, T, K>, Prev[Depth]>;
-}[keyof D[T]["relationships"]]);
+    [K in Relationship.DataNames<D[T]["relationships"]>]: FieldTypes<D, Relationship.Target<D, T, K>, Prev[Depth]>;
+}[Relationship.DataNames<D[T]["relationships"]>]);
 
 // `[path, schema]` for each attribute of `T` and of related types, up to
 // `Depth` segments, e.g. `posts.title`.
@@ -458,12 +458,15 @@ const includeFromString = (paths: ReadonlyArray<string>) =>
 // The paths through the resources of `definitions`, from `type`, up to
 // `depth` segments.
 const pathsOf = (definitions: Definition.Definitions) => {
-    // `[path, target type]` for each relationship path.
-    const relationships = (type: string, depth: number): Array<readonly [string, string]> =>
-        depth < 1 ? [] : Object.entries(definitions[type]!.relationships).flatMap(([name, r]) => [
-            [name, r.target] as const,
-            ...relationships(r.target, depth - 1).map(([path, t]) => [`${name}.${path}`, t] as const),
-        ]);
+    // `[path, target type]` for each relationship path; with `dataOnly`, only
+    // through relationships whose linkage responses send, as `include` needs.
+    const relationships = (type: string, depth: number, dataOnly = false): Array<readonly [string, string]> =>
+        depth < 1 ? [] : Object.entries(definitions[type]!.relationships)
+            .filter(([, r]) => !dataOnly || Relationship.hasData(r))
+            .flatMap(([name, r]) => [
+                [name, r.target] as const,
+                ...relationships(r.target, depth - 1, dataOnly).map(([path, t]) => [`${name}.${path}`, t] as const),
+            ]);
     // `[path, schema]` for each attribute path: the attributes of `type`, then
     // those of each type that a shorter relationship path reaches.
     const attributes = (type: string, depth: number): Array<readonly [string, Schema.Constraint]> =>
@@ -491,7 +494,8 @@ const pathsOf = (definitions: Definition.Definitions) => {
 export const toSchema = (definitions: Definition.Definitions, type: string, options: Options): Schema.Top => {
     const { include, fields, sort, filter } = options;
     const paths = pathsOf(definitions);
-    const included = paths.relationships(type, depthOf(include));
+    // See `JsonApi.JsonApiBehaviour.UnsupportedInclude`.
+    const included = paths.relationships(type, depthOf(include), true);
     const attributePaths = paths.attributes(type, depthOf(filter));
 
     // A parameter is either a single key (`sort`) or a family (`page[size]`).

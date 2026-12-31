@@ -347,8 +347,9 @@ export const JsonApiIdentifier = <Type extends string, Id extends JsonApiId>(typ
     Schema.Struct({ type: Schema.Literal(type), id });
 
 /**
- * A relationship object with resource linkage, and its `links` and `meta`
- * when given: in a request, only `data`.
+ * A relationship object: its resource linkage as `data`, and its `links` and
+ * `meta`, each when given. In a request, only `data`. See
+ * {@link JsonApiBehaviour.RelationshipObjectMembers}.
  *
  * See {@link https://jsonapi.org/format/#document-resource-object-relationships | JSON:API: Relationships}.
  *
@@ -356,10 +357,10 @@ export const JsonApiIdentifier = <Type extends string, Id extends JsonApiId>(typ
  * @since 0.1.0
  */
 export interface JsonApiRelationship<
-    Linkage extends Schema.Top,
+    Linkage extends Schema.Top | undefined,
     Links extends Schema.Top | undefined = undefined,
     Meta extends Schema.Top | undefined = undefined
-> extends Schema.Struct<{ readonly data: Linkage } & ObjectMembers<Links, Meta>> { }
+> extends Schema.Struct<([Linkage] extends [Schema.Top] ? { readonly data: Linkage } : {}) & ObjectMembers<Links, Meta>> { }
 
 /**
  * Makes a {@link JsonApiRelationship} schema from its linkage, e.g.
@@ -367,18 +368,19 @@ export interface JsonApiRelationship<
  * `Schema.Array(identifier)` for a to-many relationship.
  *
  * @remarks
- * `links` (a {@link JsonApiLinks}) and `meta` are required when given and left
- * out when not.
+ * `data`, `links` (a {@link JsonApiLinks}) and `meta` are each required when
+ * given and left out when not: pass `undefined` for a relationship object
+ * without linkage.
  *
  * @category JSON:API models
  * @since 0.1.0
  */
 export const JsonApiRelationship = <
-    Linkage extends Schema.Top,
+    Linkage extends Schema.Top | undefined,
     Links extends Schema.Top | undefined = undefined,
     Meta extends Schema.Top | undefined = undefined
 >(data: Linkage, options?: { readonly links?: Links; readonly meta?: Meta }): JsonApiRelationship<Linkage, Links, Meta> =>
-    Schema.Struct({ data, ...objectMembers(options) }) as any;
+    Schema.Struct({ ...(data !== undefined && { data }), ...objectMembers(options) }) as any;
 
 /**
  * A resource object in a response. Attributes and relationships are optional
@@ -1222,10 +1224,22 @@ export declare namespace JsonApiBehaviour {
      */
     export type FieldNames = "MUST";
     /**
+     * A relationship object has at least one of `links`, `data` or `meta`.
+     *
+     * Enforced when a registry builds its resources: a relationship with
+     * `data: false` must declare `links` or `meta`.
+     *
+     * See {@link https://jsonapi.org/format/#document-resource-object-relationships | JSON:API: Relationships}.
+     *
+     * @since 0.1.0
+     */
+    export type RelationshipObjectMembers = "MUST";
+    /**
      * An unknown or unsupported `include` path gets `400 Bad Request`.
      *
      * Enforced: an unknown path is rejected, and so is `include` on a resource
-     * or document that doesn't enable it.
+     * or document that doesn't enable it, and a path through a relationship
+     * with `data: false`, which has no linkage to include by.
      *
      * See {@link https://jsonapi.org/format/#fetching-includes | JSON:API: Inclusion of Related Resources}.
      *

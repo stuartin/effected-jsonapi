@@ -8,7 +8,7 @@
 import { Schema, SchemaAST, Struct } from "effect";
 import * as JsonApi from "./JsonApi";
 import type * as QueryParameters from "./QueryParameters";
-import type * as Relationship from "./Relationship";
+import * as Relationship from "./Relationship";
 
 // =============================================================================
 // Models
@@ -310,8 +310,10 @@ const isMemberName = Schema.is(JsonApi.JsonApiMemberName);
  * named `type` or `id` or is both an attribute and a relationship (see
  * {@link JsonApi.JsonApiBehaviour.FieldNames}), a model's id field is
  * missing, optional or not encoded as a string (see {@link JsonApi.JsonApiId}),
- * or a paginated resource's `document.meta` has a `page` member, which the
- * pagination strategy writes.
+ * a paginated resource's `document.meta` has a `page` member, which the
+ * pagination strategy writes, or a relationship with `data: false` declares
+ * neither `links` nor `meta` (see
+ * {@link JsonApi.JsonApiBehaviour.RelationshipObjectMembers}).
  *
  * @category utilities
  * @since 0.1.0
@@ -333,5 +335,11 @@ export const validate = (definitions: Definitions): void => {
                 throw new Error(`Invalid JSON:API field name on resource "${type}": "${name}"`);
             }
         });
+        // See `JsonApi.JsonApiBehaviour.RelationshipObjectMembers`.
+        for (const [name, r] of Object.entries(definition.relationships)) {
+            if (!Relationship.hasData(r) && toLinkNames(r.options).length === 0 && r.options.meta === undefined) {
+                throw new Error(`Relationship "${name}" of resource "${type}" has \`data: false\`, so it must declare \`links\` or \`meta\``);
+            }
+        }
     }
 };
