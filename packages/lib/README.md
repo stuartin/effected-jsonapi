@@ -117,7 +117,7 @@ export const serializer = Serializer.make(registry, {
 });
 ```
 
-### 4. write your `Api` handlers
+### 4. Write your `Api` handlers
 
 ```ts
 // app.ts

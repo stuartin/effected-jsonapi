@@ -4,5 +4,5 @@
     "lib": ["ESNext", "DOM"],
     "types": ["bun"]
   },
-  "include": ["src"]
+  "include": ["src", "test", "vitest.config.ts"]
 }

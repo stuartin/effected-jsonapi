@@ -22,23 +22,43 @@ const TypeId = "~jsonapi/Registry";
 /**
  * How {@link make} configures one type. Only `model` is required.
  *
- * @remarks
- * - `idKey`: the model field used as the id. Defaults to `"id"`; see
- *   {@link Definition.IdKeys}.
- * - `queryParameters`: from {@link QueryParameters.make}, which checks them.
- *   Defaults to {@link QueryParameters.defaultOptions}.
- * - `document`: the `links` and `meta` of the top level of its documents.
- * - `resource`: the `links` and `meta` of each of its resource objects.
- *
  * @category options
  * @since 0.1.0
  */
 export interface ResourceOptions {
+    /** The `Schema.Struct` of the resource: its id, attributes and relationship keys. */
     readonly model: Definition.ModelSchema;
+    /**
+     * The model field used as the id: required, and encoded as a string.
+     *
+     * @remarks Defaults to `"id"`. See {@link Definition.IdKeys}.
+     */
     readonly idKey?: string | undefined;
+    /**
+     * The query parameters the type accepts, from {@link QueryParameters.make}.
+     *
+     * @remarks Defaults to {@link QueryParameters.defaultOptions}.
+     */
     readonly queryParameters?: QueryParameters.Options | undefined;
+    /** The `links` and `meta` of the top level of its `Document` and `DocumentCollection`. */
     readonly document?: Definition.ObjectOptions<JsonApi.JsonApiDocumentLinkName["Type"]> | undefined;
+    /** The `links` and `meta` of each of its resource objects, in `data` and `included`. */
     readonly resource?: Definition.ObjectOptions<JsonApi.JsonApiResourceLinkName["Type"]> | undefined;
+}
+
+/**
+ * How {@link make} configures the whole API.
+ *
+ * @category options
+ * @since 0.1.0
+ */
+export interface Options {
+    /**
+     * The top-level `jsonapi` object of every document, e.g. `{ version: "1.1" }`.
+     *
+     * @remarks Without it, documents and their schemas have no `jsonapi` member.
+     */
+    readonly jsonapi?: JsonApi.JsonApiObject["Type"] | undefined;
 }
 
 // =============================================================================
@@ -97,14 +117,15 @@ type Validate<C extends { readonly [type: string]: ResourceOptions }> = {
     };
 };
 
-// The `Definition` of a type's options, with their defaults.
-type ToDefinition<C extends ResourceOptions> = {
+// The `Definition` of a type's options, with their defaults, and the API's `jsonapi`.
+type ToDefinition<C extends ResourceOptions, O extends Options> = {
     readonly model: C["model"];
     readonly idKey: IdKeyOf<C>;
     readonly relationships: {};
     readonly queryParameters: C extends { readonly queryParameters: infer O extends QueryParameters.Options } ? O : QueryParameters.DefaultOptions;
     readonly document: C extends { readonly document: infer O extends Definition.ObjectOptions<JsonApi.JsonApiDocumentLinkName["Type"]> } ? O : {};
     readonly resource: C extends { readonly resource: infer O extends Definition.ObjectOptions<JsonApi.JsonApiResourceLinkName["Type"]> } ? O : {};
+    readonly jsonapi: O extends { readonly jsonapi: infer J extends JsonApi.JsonApiObject["Type"] } ? J : undefined;
 };
 
 type IdKeyOf<C> = C extends { readonly idKey: infer K extends string } ? K : "id";
@@ -147,8 +168,8 @@ const makeProto = (definitions: Definition.Definitions): Registry<any> => {
 };
 
 /**
- * Creates a registry from {@link ResourceOptions} by `type`: the entry point for
- * declaring an API's resources.
+ * Creates a registry from {@link ResourceOptions} by `type`, and the API's
+ * {@link Options}: the entry point for declaring an API's resources.
  *
  * @remarks
  * Each model needs a required `idKey` field, `id` by default, that encodes to
@@ -161,7 +182,7 @@ const makeProto = (definitions: Definition.Definitions): Registry<any> => {
  * const registry = Registry.make({
  *   user: { model: User, resource: { links: { self: true } } },
  *   post: { model: Post, idKey: "slug", queryParameters: QueryParameters.make({ include: true }) }
- * }).relationships({
+ * }, { jsonapi: { version: "1.1" } }).relationships({
  *   user: (r) => ({ posts: r.many("post") }),
  *   post: (r) => ({ author: r.one("user") })
  * })
@@ -172,14 +193,18 @@ const makeProto = (definitions: Definition.Definitions): Registry<any> => {
  * @category constructors
  * @since 0.1.0
  */
-export const make = <const C extends { readonly [type: string]: ResourceOptions }>(
-    resources: C & Validate<C>,
-): Registry<{ readonly [T in keyof C]: ToDefinition<C[T]> }> =>
-    makeProto(Record.map(resources as { readonly [type: string]: ResourceOptions }, (options): Definition.Definition => ({
-        model: options.model,
-        idKey: options.idKey ?? "id",
+export const make = <const C extends { readonly [type: string]: ResourceOptions }, const O extends Options = {}>(
+    // `ResourceOptions` gives each option its hover docs; `C` alone has none.
+    resources: C & { readonly [T in keyof C]: ResourceOptions } & Validate<C>,
+    // Likewise `Options`.
+    options?: O & Options,
+): Registry<{ readonly [T in keyof C]: ToDefinition<C[T], O> }> =>
+    makeProto(Record.map(resources as { readonly [type: string]: ResourceOptions }, (resource): Definition.Definition => ({
+        model: resource.model,
+        idKey: resource.idKey ?? "id",
         relationships: {},
-        queryParameters: options.queryParameters ?? QueryParameters.defaultOptions,
-        document: options.document ?? {},
-        resource: options.resource ?? {},
+        queryParameters: resource.queryParameters ?? QueryParameters.defaultOptions,
+        document: resource.document ?? {},
+        resource: resource.resource ?? {},
+        ...(options?.jsonapi !== undefined && { jsonapi: options.jsonapi }),
     })));

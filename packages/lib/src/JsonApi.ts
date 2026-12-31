@@ -76,8 +76,51 @@ export const JsonApiMeta: JsonApiMeta = Schema.Record(Schema.String, Schema.Unkn
 });
 
 /**
- * A link: a URI string, or a link object with an `href`. `describedby` is kept
- * to a URI string here.
+ * The top-level `jsonapi` object: the highest JSON:API version the server
+ * supports, and the extensions and profiles applied to the document.
+ *
+ * @remarks
+ * Informational only: content negotiation uses the media type's `ext` and
+ * `profile` parameters, never these members. Without `version`, clients
+ * assume `1.0`.
+ *
+ * See {@link https://jsonapi.org/format/#document-jsonapi-object | JSON:API: JSON:API Object}.
+ *
+ * @category JSON:API models
+ * @since 0.1.0
+ */
+export interface JsonApiObject extends Schema.Struct<{
+    readonly version: Schema.optionalKey<Schema.Literal<"1.1">>;
+    readonly ext: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly profile: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+}> { }
+
+/**
+ * The {@link JsonApiObject} schema.
+ *
+ * @category JSON:API models
+ * @since 0.1.0
+ */
+export const JsonApiObject: JsonApiObject = Schema.Struct({
+    version: Schema.optionalKey(Schema.Literal("1.1").annotate({ description: "The highest JSON:API version supported: `1.1`, the version this library implements." })),
+    ext: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "The URIs of the extensions applied." })),
+    profile: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "The URIs of the profiles applied." })),
+    meta: Schema.optionalKey(JsonApiMeta),
+}).annotate({ identifier: "jsonApi.JsonApiObject", description: "The server's JSON:API implementation." });
+
+/**
+ * A link: a URI string, or a link object with an `href`.
+ *
+ * @remarks
+ * - `rel` must be a link relation type (RFC 8288): a registered name, e.g.
+ *   `next`, or an absolute URI.
+ * - Each `hreflang` must be a language tag (RFC 5646), e.g. `en-GB`.
+ * - `describedby` is a string or a link object, one level deep: its own link
+ *   object has no `describedby`.
+ * - `href` is not checked as a URI-reference (RFC 3986): a link the
+ *   serializer builds from a slightly-off path would otherwise fail the
+ *   response with a `500`.
  *
  * See {@link https://jsonapi.org/format/#document-links | JSON:API: Links}.
  *
@@ -86,16 +129,39 @@ export const JsonApiMeta: JsonApiMeta = Schema.Record(Schema.String, Schema.Unkn
  */
 export interface JsonApiLink extends Schema.Union<readonly [
     Schema.String,
-    Schema.Struct<{
-        readonly href: Schema.String;
-        readonly rel: Schema.optionalKey<Schema.String>;
-        readonly describedby: Schema.optionalKey<Schema.String>;
-        readonly title: Schema.optionalKey<Schema.String>;
-        readonly type: Schema.optionalKey<Schema.String>;
-        readonly hreflang: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.$Array<Schema.String>]>>;
-        readonly meta: Schema.optionalKey<JsonApiMeta>;
+    Schema.Struct<LinkObjectFields & {
+        readonly describedby: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.Struct<LinkObjectFields>]>>;
     }>,
 ]> { }
+
+// The members of a link object, but `describedby`.
+type LinkObjectFields = {
+    readonly href: Schema.String;
+    readonly rel: Schema.optionalKey<Schema.String>;
+    readonly title: Schema.optionalKey<Schema.String>;
+    readonly type: Schema.optionalKey<Schema.String>;
+    readonly hreflang: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.$Array<Schema.String>]>>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+};
+
+// A link relation type (RFC 8288 section 2.1): a registered name, or an
+// extension relation type, an absolute URI.
+const LinkRelationType = Schema.String.check(Schema.isPattern(/^(?:[a-z][a-z0-9.-]*|[A-Za-z][A-Za-z0-9+.-]*:\S+)$/));
+
+// A language tag (RFC 5646): its well-formed syntax, letters then subtags of
+// letters and digits, e.g. `en`, `en-GB`, `zh-Hant-TW`, `x-private`.
+const LanguageTag = Schema.String.check(Schema.isPattern(/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/));
+
+const linkObjectFields: LinkObjectFields = {
+    href: Schema.String.annotate({ description: "The link's URI-reference." }),
+    rel: Schema.optionalKey(LinkRelationType.annotate({ description: "The link's relation type, e.g. `next`." })),
+    title: Schema.optionalKey(Schema.String.annotate({ description: "A human-readable label for the link." })),
+    type: Schema.optionalKey(Schema.String.annotate({ description: "The media type of the link's target." })),
+    hreflang: Schema.optionalKey(Schema.Union([LanguageTag, Schema.Array(LanguageTag)]).annotate({
+        description: "The language tag, or tags, of the link's target, e.g. `en-GB`.",
+    })),
+    meta: Schema.optionalKey(JsonApiMeta),
+};
 
 /**
  * The {@link JsonApiLink} schema.
@@ -106,15 +172,10 @@ export interface JsonApiLink extends Schema.Union<readonly [
 export const JsonApiLink: JsonApiLink = Schema.Union([
     Schema.String,
     Schema.Struct({
-        href: Schema.String.annotate({ description: "The link's URI-reference." }),
-        rel: Schema.optionalKey(Schema.String.annotate({ description: "The link's relation type." })),
-        describedby: Schema.optionalKey(Schema.String.annotate({ description: "A link to a description document, e.g. a JSON Schema." })),
-        title: Schema.optionalKey(Schema.String.annotate({ description: "A human-readable label for the link." })),
-        type: Schema.optionalKey(Schema.String.annotate({ description: "The media type of the link's target." })),
-        hreflang: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)]).annotate({
-            description: "The language or languages of the link's target.",
+        ...linkObjectFields,
+        describedby: Schema.optionalKey(Schema.Union([Schema.String, Schema.Struct(linkObjectFields)]).annotate({
+            description: "A link to a description document, e.g. a JSON Schema.",
         })),
-        meta: Schema.optionalKey(JsonApiMeta),
     }),
 ]).annotate({ identifier: "jsonApi.Link" });
 
@@ -313,8 +374,9 @@ export const JsonApiIdentifier = <Type extends string, Id extends JsonApiId>(typ
     Schema.Struct({ type: Schema.Literal(type), id });
 
 /**
- * A relationship object with resource linkage, and its `links` and `meta`
- * when given: in a request, only `data`.
+ * A relationship object: its resource linkage as `data`, and its `links` and
+ * `meta`, each when given. In a request, only `data`. See
+ * {@link JsonApiBehaviour.RelationshipObjectMembers}.
  *
  * See {@link https://jsonapi.org/format/#document-resource-object-relationships | JSON:API: Relationships}.
  *
@@ -322,10 +384,10 @@ export const JsonApiIdentifier = <Type extends string, Id extends JsonApiId>(typ
  * @since 0.1.0
  */
 export interface JsonApiRelationship<
-    Linkage extends Schema.Top,
+    Linkage extends Schema.Top | undefined,
     Links extends Schema.Top | undefined = undefined,
     Meta extends Schema.Top | undefined = undefined
-> extends Schema.Struct<{ readonly data: Linkage } & ObjectMembers<Links, Meta>> { }
+> extends Schema.Struct<([Linkage] extends [Schema.Top] ? { readonly data: Linkage } : {}) & ObjectMembers<Links, Meta>> { }
 
 /**
  * Makes a {@link JsonApiRelationship} schema from its linkage, e.g.
@@ -333,18 +395,19 @@ export interface JsonApiRelationship<
  * `Schema.Array(identifier)` for a to-many relationship.
  *
  * @remarks
- * `links` (a {@link JsonApiLinks}) and `meta` are required when given and left
- * out when not.
+ * `data`, `links` (a {@link JsonApiLinks}) and `meta` are each required when
+ * given and left out when not: pass `undefined` for a relationship object
+ * without linkage.
  *
  * @category JSON:API models
  * @since 0.1.0
  */
 export const JsonApiRelationship = <
-    Linkage extends Schema.Top,
+    Linkage extends Schema.Top | undefined,
     Links extends Schema.Top | undefined = undefined,
     Meta extends Schema.Top | undefined = undefined
 >(data: Linkage, options?: { readonly links?: Links; readonly meta?: Meta }): JsonApiRelationship<Linkage, Links, Meta> =>
-    Schema.Struct({ data, ...objectMembers(options) }) as any;
+    Schema.Struct({ ...(data !== undefined && { data }), ...objectMembers(options) }) as any;
 
 /**
  * A resource object in a response. Attributes and relationships are optional
@@ -414,7 +477,7 @@ export const JsonApiResourceObject = <
  *   `{}`, with any attribute defaults applied. Likewise `relationships`.
  * - The client MAY send an `id`; the server uses it or rejects it with
  *   `403 Forbidden`: see {@link JsonApiBehaviour.UnsupportedClientId}.
- * - It MAY carry `meta`, but not `links`, which only a server sends.
+ * - It MAY carry `meta`.
  *
  * See {@link https://jsonapi.org/format/#crud-creating | JSON:API: Creating Resources}
  * and {@link https://jsonapi.org/format/#crud-creating-client-ids | JSON:API: Client-Generated IDs}.
@@ -461,7 +524,7 @@ export const JsonApiCreateResourceObject = <
 
 /**
  * The resource object of an update request (`PATCH`). Missing attributes and
- * relationships keep their current values.
+ * relationships keep their current values: see {@link JsonApiBehaviour.PartialUpdate}.
  *
  * @remarks
  * It MAY carry `meta`, but not `links`, which only a server sends. See
@@ -516,8 +579,8 @@ export const JsonApiDocument = <Data extends Schema.Top>(data: Data): JsonApiDoc
 
 /**
  * A response document: primary `data`, the `included` related resources, and
- * its top-level `links` and `meta` when given. See
- * {@link JsonApiBehaviour.TopLevelLinks}.
+ * its top-level {@link JsonApiObject | jsonapi}, `links` and `meta` when
+ * given. See {@link JsonApiBehaviour.TopLevelLinks}.
  *
  * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}
  * and {@link https://jsonapi.org/format/#document-compound-documents | JSON:API: Compound Documents}.
@@ -529,12 +592,14 @@ export interface JsonApiCompoundDocument<
     Data extends Schema.Top,
     Included extends Schema.Top,
     Links extends Schema.Top | undefined = undefined,
-    Meta extends Schema.Top | undefined = undefined
+    Meta extends Schema.Top | undefined = undefined,
+    Jsonapi extends Schema.Top | undefined = undefined
 > extends Schema.Struct<
     & {
         readonly data: Data;
         readonly included: Schema.optionalKey<Schema.$Array<Included>>;
     }
+    & ([Jsonapi] extends [Schema.Top] ? { readonly jsonapi: Jsonapi } : {})
     & ObjectMembers<Links, Meta>
 > { }
 
@@ -543,8 +608,8 @@ export interface JsonApiCompoundDocument<
  * any one included resource object.
  *
  * @remarks
- * `links` (a {@link JsonApiLinks}) and `meta` are required when given and left
- * out when not.
+ * `jsonapi` (a {@link JsonApiObject}), `links` (a {@link JsonApiLinks}) and
+ * `meta` are required when given and left out when not.
  *
  * @category JSON:API models
  * @since 0.1.0
@@ -553,13 +618,19 @@ export const JsonApiCompoundDocument = <
     Data extends Schema.Top,
     Included extends Schema.Top,
     Links extends Schema.Top | undefined = undefined,
-    Meta extends Schema.Top | undefined = undefined
+    Meta extends Schema.Top | undefined = undefined,
+    Jsonapi extends Schema.Top | undefined = undefined
 >(
     data: Data,
     included: Included,
-    options?: { readonly links?: Links; readonly meta?: Meta },
-): JsonApiCompoundDocument<Data, Included, Links, Meta> =>
-    Schema.Struct({ data, included: Schema.optionalKey(Schema.Array(included)), ...objectMembers(options) }) as any;
+    options?: { readonly links?: Links; readonly meta?: Meta; readonly jsonapi?: Jsonapi },
+): JsonApiCompoundDocument<Data, Included, Links, Meta, Jsonapi> =>
+    Schema.Struct({
+        data,
+        included: Schema.optionalKey(Schema.Array(included)),
+        ...(options?.jsonapi !== undefined && { jsonapi: options.jsonapi }),
+        ...objectMembers(options),
+    }) as any;
 
 // The `attributes` of a create request: optional on the wire, and `{}` when
 // left out, when every attribute may be left out, as `createAttributes`.
@@ -614,7 +685,8 @@ type PartialFields<Fields extends Schema.Struct.Fields> = {
 // =============================================================================
 
 /**
- * Where an error came from in the request.
+ * Where an error came from in the request: exactly one of `pointer`,
+ * `parameter` or `header`.
  *
  * See {@link https://jsonapi.org/format/#error-objects | JSON:API: Error Objects}.
  *
@@ -643,7 +715,9 @@ export const JsonApiErrorSource: JsonApiErrorSource = Schema.Struct({
     header: Schema.optionalKey(Schema.String.annotate({
         description: "The name of the request header that caused the error.",
     })),
-}).annotate({ identifier: "jsonApi.ErrorSource", description: "References to the primary source of the error." });
+}).check(Schema.makeFilter((source) =>
+    Object.keys(source).length === 1 || "Expected exactly one of `pointer`, `parameter` or `header`"))
+    .annotate({ identifier: "jsonApi.ErrorSource", description: "References to the primary source of the error." });
 
 /**
  * The `source.pointer` of a value in the request document, from its path, e.g.
@@ -691,7 +765,7 @@ export const JsonApiErrorLinks: JsonApiErrorLinks = Schema.Struct({
 }).annotate({ identifier: "jsonApi.ErrorLinks", description: "Links about the error." });
 
 /**
- * An error object.
+ * An error object: at least one member.
  *
  * See {@link https://jsonapi.org/format/#error-objects | JSON:API: Error Objects}.
  *
@@ -699,13 +773,21 @@ export const JsonApiErrorLinks: JsonApiErrorLinks = Schema.Struct({
  * @since 0.1.0
  */
 export interface JsonApiErrorObject extends Schema.Struct<{
+    /** A unique identifier for this occurrence of the problem. */
     readonly id: Schema.optionalKey<Schema.String>;
+    /** The HTTP status code for this problem, as a string. */
     readonly status: Schema.optionalKey<Schema.String>;
+    /** An application-specific error code. */
     readonly code: Schema.optionalKey<Schema.String>;
+    /** A short summary of the problem, the same for every occurrence. */
     readonly title: Schema.optionalKey<Schema.String>;
+    /** An explanation specific to this occurrence of the problem. */
     readonly detail: Schema.optionalKey<Schema.String>;
+    /** Where the problem is in the request: a `pointer`, `parameter` or `header`. */
     readonly source: Schema.optionalKey<JsonApiErrorSource>;
+    /** Links to more about this problem: `about` and `type`. */
     readonly links: Schema.optionalKey<JsonApiErrorLinks>;
+    /** Non-standard information about the problem. */
     readonly meta: Schema.optionalKey<JsonApiMeta>;
 }> { }
 
@@ -734,11 +816,12 @@ export const JsonApiErrorObject: JsonApiErrorObject = Schema.Struct({
     source: Schema.optionalKey(JsonApiErrorSource),
     links: Schema.optionalKey(JsonApiErrorLinks),
     meta: Schema.optionalKey(JsonApiMeta),
-}).annotate({ identifier: "jsonApi.ErrorObject" });
+}).check(Schema.makeFilter((error) => Object.keys(error).length > 0 || "Expected at least one member"))
+    .annotate({ identifier: "jsonApi.ErrorObject" });
 
 /**
- * A document with top-level `errors`: at least one error object. MUST NOT
- * contain `data`.
+ * A document with top-level `errors`: at least one error object, and optional
+ * `meta` and {@link JsonApiObject | jsonapi}. MUST NOT contain `data`.
  *
  * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}.
  *
@@ -747,6 +830,8 @@ export const JsonApiErrorObject: JsonApiErrorObject = Schema.Struct({
  */
 export interface JsonApiErrorDocument extends Schema.Struct<{
     readonly errors: Schema.NonEmptyArray<JsonApiErrorObject>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+    readonly jsonapi: Schema.optionalKey<JsonApiObject>;
 }> { }
 
 /**
@@ -757,15 +842,20 @@ export interface JsonApiErrorDocument extends Schema.Struct<{
  */
 export const JsonApiErrorDocument: JsonApiErrorDocument = Schema.Struct({
     errors: Schema.NonEmptyArray(JsonApiErrorObject),
+    meta: Schema.optionalKey(JsonApiMeta),
+    jsonapi: Schema.optionalKey(JsonApiObject),
 }).annotate({ identifier: "jsonApi.ErrorDocument" });
 
 // =============================================================================
 // JSON:API query parameters
 // =============================================================================
 
-// "a,b" <-> ["a", "b"]
-const commaSeparated = <Item extends Schema.Codec<any, string>>(item: Item) =>
-    Schema.String.pipe(Schema.decodeTo(Schema.Array(item), {
+// "a,b" <-> ["a", "b"], each `key` at most once, e.g. `sort=-name,name` fails.
+const commaSeparated = <Item extends Schema.Codec<any, string>>(item: Item, key: (item: Item["Type"]) => unknown = (item) => item) =>
+    Schema.String.pipe(Schema.decodeTo(Schema.Array(item).check(Schema.makeFilter(
+        (items: ReadonlyArray<Item["Type"]>) => new Set(items.map(key)).size === items.length,
+        { expected: "each value at most once", arbitraryConstraint: { uniqueBy: key } },
+    )), {
         decode: SchemaGetter.split(),
         encode: SchemaGetter.transform((items: ReadonlyArray<Item["Type"]>) => items.join(",")),
     }));
@@ -777,6 +867,9 @@ const oneOf = <const Value extends string>(values: ReadonlyArray<Value>): Schema
 /**
  * The `include` query parameter: comma-separated relationship paths, e.g.
  * `comments.author`, whose resources are returned in `included`.
+ *
+ * @remarks
+ * A path sent twice fails to decode.
  *
  * See {@link JsonApiBehaviour.UnsupportedInclude} and
  * {@link JsonApiBehaviour.FullLinkage}.
@@ -804,8 +897,8 @@ export const JsonApiQueryInclude = <const Path extends string>(paths: ReadonlyAr
  * `fields[user]=name,posts`.
  *
  * @remarks
- * Decoded, the members are grouped by type. See
- * {@link JsonApiBehaviour.SparseFieldsets}.
+ * Decoded, the members are grouped by type. A field sent twice for one type
+ * fails to decode. See {@link JsonApiBehaviour.SparseFieldsets}.
  *
  * See {@link https://jsonapi.org/format/#fetching-sparse-fieldsets | JSON:API: Sparse Fieldsets}
  * and {@link https://jsonapi.org/format/#query-parameters-families | JSON:API: Query Parameter Families}.
@@ -859,6 +952,9 @@ export const JsonApiQuerySortField = <Field extends Schema.Top>(field: Field): J
  * The `sort` query parameter: comma-separated sort fields, applied in order,
  * each ascending or, prefixed with `-`, descending, e.g. `-created,title`.
  *
+ * @remarks
+ * A field sent twice, in either direction, fails to decode, e.g. `-name,name`.
+ *
  * See {@link JsonApiBehaviour.UnsupportedSort}.
  *
  * See {@link https://jsonapi.org/format/#fetching-sorting | JSON:API: Sorting}.
@@ -877,7 +973,7 @@ export interface JsonApiQuerySort<Field extends string>
  * @since 0.1.0
  */
 export const JsonApiQuerySort = <const Field extends string>(fields: ReadonlyArray<Field>): JsonApiQuerySort<Field> =>
-    commaSeparated(sortFieldFromString(oneOf(fields))) as any;
+    commaSeparated(sortFieldFromString(oneOf(fields)), ({ field }) => field) as any;
 
 // "-name" <-> { field: "name", direction: "desc" }
 const sortFieldFromString = (field: Schema.Codec<string>) =>
@@ -1149,7 +1245,9 @@ export declare namespace JsonApiBehaviour {
      * Member names are case-sensitive, with letters, digits or U+0080 and above
      * at both ends, and `-`, `_` and space also allowed inside.
      *
-     * Enforced for resource types and field names when a registry builds its resources.
+     * Enforced for resource types and field names when a registry builds its
+     * resources. The spec also recommends URL-safe names, without space or
+     * U+0080 and above; that is not enforced, since the spec allows both.
      *
      * See {@link https://jsonapi.org/format/#document-member-names | JSON:API: Member Names}.
      *
@@ -1168,10 +1266,22 @@ export declare namespace JsonApiBehaviour {
      */
     export type FieldNames = "MUST";
     /**
+     * A relationship object has at least one of `links`, `data` or `meta`.
+     *
+     * Enforced when a registry builds its resources: a relationship with
+     * `data: false` must declare `links` or `meta`.
+     *
+     * See {@link https://jsonapi.org/format/#document-resource-object-relationships | JSON:API: Relationships}.
+     *
+     * @since 0.1.0
+     */
+    export type RelationshipObjectMembers = "MUST";
+    /**
      * An unknown or unsupported `include` path gets `400 Bad Request`.
      *
      * Enforced: an unknown path is rejected, and so is `include` on a resource
-     * or document that doesn't enable it.
+     * or document that doesn't enable it, and a path through a relationship
+     * with `data: false`, which has no linkage to include by.
      *
      * See {@link https://jsonapi.org/format/#fetching-includes | JSON:API: Inclusion of Related Resources}.
      *
@@ -1272,6 +1382,63 @@ export declare namespace JsonApiBehaviour {
      */
     export type IncludedResources = "MUST";
     /**
+     * A top-level `self` link repeats every query parameter the client sent,
+     * so it refetches the same data.
+     *
+     * Enforced by the serializer: `self` is the request `url`'s path and full
+     * query, joined to `baseUrl`.
+     *
+     * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}.
+     *
+     * @since 0.1.0
+     */
+    export type TopLevelSelf = "SHOULD";
+    /**
+     * Sort fields are applied in the order given.
+     *
+     * Left to the handler: the decoded `sort` lists the fields in the order
+     * the client sent them.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-sorting | JSON:API: Sorting}.
+     *
+     * @since 0.1.0
+     */
+    export type SortOrder = "SHOULD";
+    /**
+     * The order the pagination links imply, `first` to `last`, is the
+     * collection's sort order.
+     *
+     * Left to the handler, which pages through the sorted collection.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-pagination | JSON:API: Pagination}.
+     *
+     * @since 0.1.0
+     */
+    export type PaginationOrder = "MUST";
+    /**
+     * A server supports `GET` on every top-level `self`, resource `self` and
+     * relationship `related` link it sends.
+     *
+     * Left to the API: each link the serializer sends needs a route.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-resources | JSON:API: Fetching Resources}.
+     *
+     * @since 0.1.0
+     */
+    export type FetchableLinks = "MUST";
+    /**
+     * A relationship's `related` link is a valid URL even when the
+     * relationship is empty, and doesn't change when its members do.
+     *
+     * Left to the serializer's link functions: build it from the owner, e.g.
+     * `/posts/1/author`, not from the related resource, e.g. `/users/2`.
+     *
+     * See {@link https://jsonapi.org/format/#document-resource-object-related-resource-links | JSON:API: Related Resource Links}.
+     *
+     * @since 0.1.0
+     */
+    export type RelatedLinks = "MUST";
+    /**
      * A relationship in a `PATCH` request has a `data` member, which replaces
      * its value.
      *
@@ -1299,7 +1466,7 @@ export declare namespace JsonApiBehaviour {
      * Left to the handler: the request schema accepts an `id`, and the handler
      * responds with `Errors.Forbidden` if it doesn't support one.
      *
-     * See {@link https://jsonapi.org/format/#crud-creating-responses-403 | JSON:API: 403 Forbidden}.
+     * See {@link https://jsonapi.org/format/#crud-creating-client-ids | JSON:API: Client-Generated IDs}.
      *
      * @since 0.1.0
      */
@@ -1318,8 +1485,8 @@ export declare namespace JsonApiBehaviour {
     /**
      * A create request whose `type` isn't the endpoint's gets `409 Conflict`.
      *
-     * Not enforced yet: the request schema only accepts the resource's own
-     * `type`, so any other fails to decode with `400 Bad Request`.
+     * Opt-in, with the `ErrorDocument` middleware. Without it, any other
+     * `type` fails to decode with `400 Bad Request`.
      *
      * See {@link https://jsonapi.org/format/#crud-creating-responses-409 | JSON:API: 409 Conflict}.
      *
@@ -1330,8 +1497,9 @@ export declare namespace JsonApiBehaviour {
      * An update request whose `type` or `id` doesn't match the endpoint's gets
      * `409 Conflict`.
      *
-     * Not enforced yet for `type`: any other fails to decode with
-     * `400 Bad Request`. Comparing `id` is left to the handler, with `Errors.Conflict`.
+     * Opt-in for `type`, with the `ErrorDocument` middleware; without it, any
+     * other `type` fails to decode with `400 Bad Request`. Comparing `id` is
+     * left to the handler, with `Errors.Conflict`.
      *
      * See {@link https://jsonapi.org/format/#crud-updating-responses-409 | JSON:API: 409 Conflict}.
      *
@@ -1339,13 +1507,163 @@ export declare namespace JsonApiBehaviour {
      */
     export type UpdateConflict = "MUST";
     /**
+     * An update that breaks another server-enforced constraint, e.g. a unique
+     * attribute, MAY get `409 Conflict`.
+     *
+     * Left to the handler, with `Errors.Conflict`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-409 | JSON:API: 409 Conflict}.
+     *
+     * @since 0.1.0
+     */
+    export type ConstraintConflict = "MAY";
+    /**
+     * A create, update or delete request succeeds completely or fails
+     * completely: no partial changes.
+     *
+     * Left to the handler, e.g. with a database transaction.
+     *
+     * See {@link https://jsonapi.org/format/#crud | JSON:API: Creating, Updating and Deleting Resources}.
+     *
+     * @since 0.1.0
+     */
+    export type AtomicRequests = "MUST";
+    /**
+     * An update leaves the attributes and relationships it doesn't send
+     * unchanged: a missing member is never read as `null` or empty.
+     *
+     * The request schema makes each member optional and leaves out the missing
+     * ones when decoding; keeping their values is left to the handler.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-resource-attributes | JSON:API: Updating a Resource's Attributes}.
+     *
+     * @since 0.1.0
+     */
+    export type PartialUpdate = "MUST";
+    /**
+     * A create that succeeds gets `201 Created` with the resource as `data`
+     * when the server changed it, e.g. assigned its `id`; otherwise `201` with
+     * a document, or `204 No Content`.
+     *
+     * Left to the handler: the endpoint declares its success status, and the
+     * `Serializer` builds the document.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses | JSON:API: Creating Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type CreateResponses = "MUST";
+    /**
+     * A `201 Created` response SHOULD have a `Location` header naming the new
+     * resource; when it does, the resource's `links.self` MUST equal it.
+     *
+     * Left to the handler.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-201 | JSON:API: 201 Created}.
+     *
+     * @since 0.1.0
+     */
+    export type CreatedLocation = "SHOULD";
+    /**
+     * An update that succeeds gets `200 OK` with the resource as `data` when
+     * the server changed more than the request asked, e.g. `updatedAt`;
+     * otherwise `200` with a document, or `204 No Content`.
+     *
+     * Left to the handler: the endpoint declares its success status, and the
+     * `Serializer` builds the document.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses | JSON:API: Updating Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type UpdateResponses = "MUST";
+    /**
+     * A delete that succeeds gets `204 No Content`, or `200 OK` with a
+     * document of top-level `meta` only.
+     *
+     * Left to the handler: the endpoint declares its success status.
+     *
+     * See {@link https://jsonapi.org/format/#crud-deleting-responses | JSON:API: Deleting Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type DeleteResponses = "MUST";
+    /**
+     * A create, update or delete that is accepted but not yet processed gets
+     * `202 Accepted`.
+     *
+     * Left to the handler: the endpoint declares a `202` response.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-202 | JSON:API: 202 Accepted}.
+     *
+     * @since 0.1.0
+     */
+    export type Accepted = "MUST";
+    /**
+     * An unsupported update gets `403 Forbidden`, including replacing a whole
+     * to-many relationship when the server doesn't allow it. An unsupported
+     * create MAY get `403` too.
+     *
+     * Left to the handler, with `Errors.Forbidden`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-403 | JSON:API: 403 Forbidden}.
+     *
+     * @since 0.1.0
+     */
+    export type UnsupportedRequest = "MUST";
+    /**
+     * A create or update that references a related resource that doesn't
+     * exist gets `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound` and a `source.pointer` to
+     * the identifier.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type RelatedResourceNotFound = "MUST";
+    /**
+     * Updating a resource that doesn't exist gets `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type UpdateNotFound = "MUST";
+    /**
+     * Deleting a resource that doesn't exist SHOULD get `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-deleting-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type DeleteNotFound = "SHOULD";
+    /**
      * A server MAY stop at the first problem or report several.
      *
-     * Request decoding failures report the first problem only.
+     * The library always reports one problem: request decoding stops at the
+     * first, and each `Errors` class responds with a one-error document.
      *
      * See {@link https://jsonapi.org/format/#errors-processing | JSON:API: Processing Errors}.
      *
      * @since 0.1.0
      */
     export type MultipleErrors = "MAY";
+    /**
+     * A response with several errors SHOULD use the most generally applicable
+     * status, e.g. `400` for several `4xx` errors.
+     *
+     * Not applicable: the library always responds with one error, whose
+     * status is the response's.
+     *
+     * See {@link https://jsonapi.org/format/#errors-processing | JSON:API: Processing Errors}.
+     *
+     * @since 0.1.0
+     */
+    export type MultipleErrorsStatus = "SHOULD";
 }

@@ -8,7 +8,7 @@
 import { Schema, SchemaAST, Struct } from "effect";
 import * as JsonApi from "./JsonApi";
 import type * as QueryParameters from "./QueryParameters";
-import type * as Relationship from "./Relationship";
+import * as Relationship from "./Relationship";
 
 // =============================================================================
 // Models
@@ -44,7 +44,23 @@ export type MetaSchema = ModelSchema;
  * @since 0.1.0
  */
 export interface ObjectOptions<Names extends string> {
+    /**
+     * The links the object has, each set to `true`. The `Serializer` gives their values.
+     *
+     * @example
+     * ```ts
+     * links: { self: true }
+     * ```
+     */
     readonly links?: { readonly [Name in Names]?: boolean | undefined } | undefined;
+    /**
+     * The schema of the object's `meta`. The `Serializer` gives its value.
+     *
+     * @example
+     * ```ts
+     * meta: Schema.Struct({ count: Schema.Number })
+     * ```
+     */
     readonly meta?: MetaSchema | undefined;
 }
 
@@ -65,6 +81,8 @@ export interface Definition {
     readonly document: ObjectOptions<JsonApi.JsonApiDocumentLinkName["Type"]>;
     /** Each of its resource objects, in `data` and `included`. See {@link JsonApi.JsonApiResourceObject}. */
     readonly resource: ObjectOptions<JsonApi.JsonApiResourceLinkName["Type"]>;
+    /** The `jsonapi` object of its documents, the same for every type of a registry. See {@link JsonApi.JsonApiObject}. */
+    readonly jsonapi?: JsonApi.JsonApiObject["Type"] | undefined;
 }
 
 /**
@@ -149,6 +167,15 @@ export type Links<O> = [LinkNames<O>] extends [never] ? undefined : JsonApi.Json
  * @since 0.1.0
  */
 export type Meta<O> = O extends { readonly meta: infer M extends MetaSchema } ? M : undefined;
+
+/**
+ * The `jsonapi` schema of a definition's documents: {@link JsonApi.JsonApiObject}
+ * when it has a `jsonapi` object, or `undefined`. See {@link toJsonapi}.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Jsonapi<Def extends Definition> = Def["jsonapi"] extends JsonApi.JsonApiObject["Type"] ? JsonApi.JsonApiObject : undefined;
 
 /**
  * Makes link names other than `Names`, e.g. `related` on a resource object, a
@@ -261,6 +288,16 @@ export const toObjectMembers = (options: ObjectOptions<string>): {
     return { links: names.length === 0 ? undefined : JsonApi.JsonApiLinks(names), meta: options.meta };
 };
 
+/**
+ * The `jsonapi` schema of a definition's documents, or `undefined` when it
+ * has no `jsonapi` object. See {@link Jsonapi}.
+ *
+ * @category utilities
+ * @since 0.1.0
+ */
+export const toJsonapi = (definition: Definition): JsonApi.JsonApiObject | undefined =>
+    definition.jsonapi === undefined ? undefined : JsonApi.JsonApiObject;
+
 // See {@link JsonApi.JsonApiBehaviour.MemberNames}.
 const isMemberName = Schema.is(JsonApi.JsonApiMemberName);
 
@@ -273,8 +310,10 @@ const isMemberName = Schema.is(JsonApi.JsonApiMemberName);
  * named `type` or `id` or is both an attribute and a relationship (see
  * {@link JsonApi.JsonApiBehaviour.FieldNames}), a model's id field is
  * missing, optional or not encoded as a string (see {@link JsonApi.JsonApiId}),
- * or a paginated resource's `document.meta` has a `page` member, which the
- * pagination strategy writes.
+ * a paginated resource's `document.meta` has a `page` member, which the
+ * pagination strategy writes, or a relationship with `data: false` declares
+ * neither `links` nor `meta` (see
+ * {@link JsonApi.JsonApiBehaviour.RelationshipObjectMembers}).
  *
  * @category utilities
  * @since 0.1.0
@@ -296,5 +335,11 @@ export const validate = (definitions: Definitions): void => {
                 throw new Error(`Invalid JSON:API field name on resource "${type}": "${name}"`);
             }
         });
+        // See `JsonApi.JsonApiBehaviour.RelationshipObjectMembers`.
+        for (const [name, r] of Object.entries(definition.relationships)) {
+            if (!Relationship.hasData(r) && toLinkNames(r.options).length === 0 && r.options.meta === undefined) {
+                throw new Error(`Relationship "${name}" of resource "${type}" has \`data: false\`, so it must declare \`links\` or \`meta\``);
+            }
+        }
     }
 };

@@ -41,6 +41,8 @@ const TypeId = "~jsonapi/Serializer";
  *
  * - A relationship that is left out (`undefined`) is not sent, `links` and
  *   `meta` included. See {@link JsonApi.JsonApiBehaviour.IncludedResources}.
+ * - A relationship with `data: false` isn't part of the model: its `links`
+ *   and `meta` are always sent.
  *
  * @category models
  * @since 0.1.0
@@ -64,13 +66,14 @@ type IncludeTree<Include> = [NonNullable<Include>] extends [never] ? {} : NonNul
 // The keys that `I` requires.
 type RequiredKeys<I> = { [K in keyof I]-?: {} extends Pick<I, K> ? never : K }[keyof I];
 
-// The relationships of a model of `T`, by `I`: see `Model`.
+// The relationships of a model of `T`, by `I`: see `Model`. Those with
+// `data: false` aren't read from the model.
 type Relationships<D extends Definition.Definitions, T extends keyof D, I> =
     & {
-        readonly [K in keyof D[T]["relationships"] & RequiredKeys<I>]: Related<D, T, K, Model<D, Relationship.Target<D, T, K>, I[K & keyof I]>>;
+        readonly [K in Relationship.DataNames<D[T]["relationships"]> & RequiredKeys<I>]: Related<D, T, K, Model<D, Relationship.Target<D, T, K>, I[K & keyof I]>>;
     }
     & {
-        readonly [K in Exclude<keyof D[T]["relationships"], RequiredKeys<I>>]?: Related<D, T, K, K extends keyof I
+        readonly [K in Exclude<Relationship.DataNames<D[T]["relationships"]>, RequiredKeys<I>>]?: Related<D, T, K, K extends keyof I
             ? Model<D, Relationship.Target<D, T, K>, I[K]>
             // A full model is a `ModelId` too. Not `Model | ModelId`: that
             // recursive union is too slow for TypeScript to check.
@@ -152,7 +155,9 @@ export type Serializer<D extends Definition.Definitions> = { readonly [T in keyo
  * @remarks
  * Each entry is required exactly when its contract declares it, and any other
  * is a type error. A type that declares no links and no meta needs no entry.
- * A link function may return `null`, when the link is unavailable.
+ * A link is a path or a link object, e.g. `{ href, title }`; `baseUrl` is
+ * joined to the path or `href`. A link function may return `null`, when the
+ * link is unavailable.
  *
  * @example
  * ```ts
@@ -175,6 +180,7 @@ export interface Options<D extends Definition.Definitions> {
      * Without it, links are the paths alone.
      */
     readonly baseUrl?: string | undefined;
+    /** The links and meta of each type, by `type`. A type that declares none needs no entry. */
     readonly resources: ResourcesOptions<D>;
 }
 
@@ -191,24 +197,19 @@ export type ResourcesOptions<D extends Definition.Definitions> = {
 /**
  * The implementation of one type, mirroring its contract.
  *
- * @remarks
- * - `document`: the top-level links, as constant paths. `self` is not
- *   implemented: it comes from the request `url`.
- * - `resource`: the links and meta of each resource object, from `{ model }`,
- *   a full model, in `data` or `included`.
- * - `relationships`: the links and meta of each relationship object, from
- *   `{ model, related }`: the owner, a full model, and the related
- *   identifiers. They only run for a relationship that is loaded.
- *
  * @category options
  * @since 0.1.0
  */
 export type ResourceOptions<D extends Definition.Definitions, T extends keyof D & string> =
-    & Member<"document", Member<"links", { readonly [Name in Exclude<Definition.LinkNames<D[T]["document"]>, "self">]: string }>>
+    & Member<"document", Member<"links", { readonly [Name in Exclude<Definition.LinkNames<D[T]["document"]>, "self">]: JsonApi.JsonApiLink["Type"] }>>
     & Member<"resource", ObjectFunctions<D[T]["resource"], ResourceArgs<D, T>>>
     & Member<"relationships", {
         readonly [K in keyof D[T]["relationships"] as IsEmpty<ObjectFunctions<D[T]["relationships"][K]["options"], {}>> extends true ? never : K]:
-        ObjectFunctions<D[T]["relationships"][K]["options"], RelationshipArgs<D, T, K>>;
+        ObjectFunctions<
+            D[T]["relationships"][K]["options"],
+            // Without linkage there are no `related` identifiers.
+            Relationship.HasData<D[T]["relationships"][K]> extends true ? RelationshipArgs<D, T, K> : ResourceArgs<D, T>
+        >;
     }>;
 
 /**
@@ -218,60 +219,86 @@ export type ResourceOptions<D extends Definition.Definitions, T extends keyof D 
  * @since 0.1.0
  */
 export interface ResourceArgs<D extends Definition.Definitions, T extends keyof D> {
+    /** The resource's model, in full, whether it is in `data` or `included`. */
     readonly model: Model<D, T, undefined>;
 }
 
 /**
- * What the functions of a relationship object get: the owner `model`, in
- * full, and the `related` identifiers.
- *
- * @remarks
- * `related` is a {@link Definition.ModelId} for a to-one, or `null` when it isn't required;
- * an array for a to-many. The functions serve every position the owner
- * appears in, and only identifiers are guaranteed beyond the include paths.
+ * What the functions of a relationship object get: the owner `model` and the
+ * `related` identifiers. A relationship with `data: false` gets the
+ * {@link ResourceArgs}, the `model` only.
  *
  * @category options
  * @since 0.1.0
  */
 export interface RelationshipArgs<D extends Definition.Definitions, T extends keyof D, K extends keyof D[T]["relationships"]> {
+    /** The model that owns the relationship, in full. */
     readonly model: Model<D, T, undefined>;
+    /**
+     * The related identifiers: one for a to-one, `null` when it isn't required
+     * and is empty, or an array for a to-many.
+     *
+     * @remarks Only identifiers are guaranteed: the related models are full only along the include paths.
+     */
     readonly related: Related<D, T, K, Definition.ModelId<D[Relationship.Target<D, T, K>]>>;
 }
 
 /**
- * The options of one `toDocument` call: the request `url`, and the top-level
- * `meta`, required when `document.meta` is declared.
- *
- * @remarks
- * Only the path and query of `url` are used: the top-level `self` is `baseUrl`
- * with them.
+ * The options of one `toDocument` call.
  *
  * @category options
  * @since 0.1.0
  */
 export type ToDocumentOptions<D extends Definition.Definitions, T extends keyof D> =
-    & { readonly url: string | URL }
-    & (Definition.Meta<D[T]["document"]> extends infer M extends Definition.MetaSchema ? { readonly meta: M["Type"] } : {});
+    & {
+        /**
+         * The request URL, e.g. `request.url`. Gives the top-level `self` link.
+         *
+         * @remarks Only its path and query are used, joined to `baseUrl`.
+         */
+        readonly url: string | URL;
+    }
+    & (Definition.Meta<D[T]["document"]> extends infer M extends Definition.MetaSchema ? {
+        /** The top-level `meta`, as the type's `document.meta` declares it. */
+        readonly meta: M["Type"];
+    } : {});
 
 /**
  * The options of one `toDocumentCollection` call: those of `toDocument`, and
- * when paginated the strategy's `pagination` input, e.g. `{ total }` or
- * `{ next, prev }`.
+ * `pagination` when the type is paginated.
  *
  * @category options
  * @since 0.1.0
  */
 export type ToDocumentCollectionOptions<D extends Definition.Definitions, T extends keyof D> =
     & ToDocumentOptions<D, T>
-    & (QueryParameters.PageStrategy<D[T]["queryParameters"]> extends Pagination.Strategy<any, infer Input, any> ? { readonly pagination: Input } : {});
+    & (QueryParameters.PageStrategy<D[T]["queryParameters"]> extends Pagination.Strategy<any, infer Input, any> ? {
+        /** What the strategy needs for the pagination links and `meta.page`, e.g. `{ total }` or `{ next, prev }`. */
+        readonly pagination: Input;
+    } : {});
 
 // The link and meta functions that `O` declares, from `Args`.
 type ObjectFunctions<O, Args> =
-    & Member<"links", { readonly [Name in Definition.LinkNames<O>]: (args: Args) => string | null }>
-    & (Definition.Meta<O> extends infer M extends Definition.MetaSchema ? { readonly meta: (args: Args) => M["Type"] } : {});
+    & Member<"links", { readonly [Name in Definition.LinkNames<O>]: (args: Args) => JsonApi.JsonApiLink["Type"] | null }>
+    & (Definition.Meta<O> extends infer M extends Definition.MetaSchema ? {
+        /** Returns the object's `meta`, as its `meta` schema declares it. */
+        readonly meta: (args: Args) => M["Type"];
+    } : {});
+
+// The members `Member` can add, declared here so their docs show on hover.
+interface MemberDocs {
+    /** The top-level links, as constant paths. `self` comes from the request `url`. */
+    readonly document: unknown;
+    /** The links and meta of each resource object, in `data` and `included`. */
+    readonly resource: unknown;
+    /** The links and meta of each relationship object, by name. They run only for a relationship that is loaded, or one with `data: false`. */
+    readonly relationships: unknown;
+    /** A value for each declared link: its path or a link object with an `href`, or `null` when the link is unavailable. */
+    readonly links: unknown;
+}
 
 // `{ [K]: V }`, or nothing when `V` declares nothing.
-type Member<K extends string, V> = IsEmpty<V> extends true ? {} : { readonly [_ in K]: V };
+type Member<K extends keyof MemberDocs, V> = IsEmpty<V> extends true ? {} : { readonly [P in keyof Pick<MemberDocs, K>]: V };
 
 type IsEmpty<V> = [keyof V] extends [never] ? true : false;
 
@@ -295,19 +322,19 @@ const Proto = { [TypeId]: TypeId };
 
 // The options of any type, as `make` reads them.
 interface ObjectFunctionsAny {
-    readonly links?: { readonly [name: string]: (args: any) => string | null };
+    readonly links?: { readonly [name: string]: (args: any) => JsonApi.JsonApiLink["Type"] | null };
     readonly meta?: (args: any) => unknown;
 }
 
 interface ResourceOptionsAny {
-    readonly document?: { readonly links?: { readonly [name: string]: string } };
+    readonly document?: { readonly links?: { readonly [name: string]: JsonApi.JsonApiLink["Type"] } };
     readonly resource?: ObjectFunctionsAny;
     readonly relationships?: { readonly [name: string]: ObjectFunctionsAny };
 }
 
 // The `links` and `meta` of a document or object.
 interface Members {
-    readonly links?: { readonly [name: string]: string | null };
+    readonly links?: { readonly [name: string]: JsonApi.JsonApiLink["Type"] | null };
     readonly meta?: unknown;
 }
 
@@ -364,8 +391,12 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
     const implementations = options.resources as { readonly [type: string]: ResourceOptionsAny | undefined };
 
     // `baseUrl` and `path`, with one `/` between them, or `path` alone.
-    const toLink = (path: string | null): string | null =>
-        path === null || baseUrl === undefined ? path : `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+    const toUrl = (path: string): string =>
+        baseUrl === undefined ? path : `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+
+    // A link with `baseUrl` joined to its path, or to a link object's `href`.
+    const toLink = (link: JsonApi.JsonApiLink["Type"] | null): JsonApi.JsonApiLink["Type"] | null =>
+        link === null ? null : typeof link === "string" ? toUrl(link) : { ...link, href: toUrl(link.href) };
 
     // The `links` and `meta` of an object, from the functions of the names
     // and meta its `options` declare.
@@ -407,8 +438,14 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
             .map((name) => [name, model[name]]));
         const relationships: { [name: string]: unknown } = {};
         for (const [name, r] of Object.entries(definitions[type]!.relationships)) {
+            if (!selected(name)) continue;
+            // No linkage: only the `links` and `meta`, whether or not the model holds it.
+            if (!Relationship.hasData(r)) {
+                relationships[name] = relationshipMembers[type]![name]!({ model });
+                continue;
+            }
             const related = model[name];
-            if (related === undefined || !selected(name)) continue;
+            if (related === undefined) continue;
             const data = Relationship.isToOne(r)
                 ? (related === null ? null : identifierOf(r.target, related))
                 : toArray(related).map((other) => identifierOf(r.target, other));
@@ -481,8 +518,11 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         const documentLinks = implementations[type]?.document?.links;
         const hasMeta = definition.document.meta !== undefined;
         const strategy = QueryParameters.toPageStrategy(definition.queryParameters);
+        // The registry's `jsonapi` object, the same in every document.
+        const jsonapi = definition.jsonapi === undefined ? {} : { jsonapi: definition.jsonapi };
 
         // The top-level links that `document` declares: `self` from `url`,
+        // with its full query (see `JsonApi.JsonApiBehaviour.TopLevelSelf`),
         // the others from the implementation.
         const toDocumentLinks = (url: string | URL) => Object.fromEntries(linkNames.map((name) =>
             [name, toLink(name === "self" ? pagePath(url) : documentLinks?.[name] ?? null)]));
@@ -512,9 +552,13 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         return {
             toDocument: (model: unknown, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => {
                 const { data, ...included } = toCompoundDocument(type, model === null ? [] : [model], query);
-                return { data: data[0] ?? null, ...included, ...toTopLevel(options) };
+                return { data: data[0] ?? null, ...included, ...jsonapi, ...toTopLevel(options) };
             },
-            toDocumentCollection: (models: Iterable<unknown>, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => ({ ...toCompoundDocument(type, Arr.fromIterable(models), query), ...toCollectionTopLevel(query, options) }),
+            toDocumentCollection: (models: Iterable<unknown>, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => ({
+                ...toCompoundDocument(type, Arr.fromIterable(models), query),
+                ...jsonapi,
+                ...toCollectionTopLevel(query, options),
+            }),
         };
     };
 

@@ -17,29 +17,41 @@ const TypeId = "~jsonapi/Relationship";
 
 /**
  * The `links` and `meta` a relationship object declares, e.g.
- * `{ links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }`.
- * The values come from the `Serializer`.
+ * `{ links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }`,
+ * and whether responses send its `data`. The values come from the `Serializer`.
  *
  * See {@link JsonApi.JsonApiRelationship}.
  *
  * @category options
  * @since 0.1.0
  */
-export type Options = Definition.ObjectOptions<JsonApi.JsonApiRelationshipLinkName["Type"]>;
+export interface Options extends Definition.ObjectOptions<JsonApi.JsonApiRelationshipLinkName["Type"]> {
+    /**
+     * Set to `false` to leave the resource linkage out of responses: the
+     * relationship object has only its `links` and `meta`, e.g. a large to-many
+     * fetched through its `related` link.
+     *
+     * @remarks
+     * Defaults to `true`. With `false`, it must declare `links` or `meta` (see
+     * {@link JsonApi.JsonApiBehaviour.RelationshipObjectMembers}), `include`
+     * can't name it, and models needn't hold it. Requests still set it with `data`.
+     */
+    readonly data?: boolean | undefined;
+}
 
 /**
- * The options of a to-one relationship: {@link Options}, and `required`, for a
- * to-one that is never empty.
- *
- * @remarks
- * A required to-one's linkage is never `null`: it must be sent when creating a
- * resource, and an update can't remove it. A to-many has no `required`: its
- * linkage is an array, never `null`, and an empty array would satisfy it.
+ * The options of a to-one relationship: {@link Options}, and `required`.
  *
  * @category options
  * @since 0.1.0
  */
 export interface OneOptions extends Options {
+    /**
+     * A to-one that is never empty: it must be sent when creating a resource,
+     * an update can't remove it, and its linkage is never `null`.
+     *
+     * @remarks Defaults to `false`. A to-many has no `required`: its linkage is an array, never `null`.
+     */
     readonly required?: boolean | undefined;
 }
 
@@ -95,12 +107,40 @@ export type Relationships = { readonly [name: string]: Relationship };
  * @since 0.1.0
  */
 export interface Builder<Targets extends string> {
-    readonly one: <const Target extends Targets, const O extends OneOptions = {}>(target: Target, options?: O & StrictOneOptions<O>) => ToOne<Target, O>;
-    readonly many: <const Target extends Targets, const O extends Options = {}>(target: Target, options?: O & StrictOptions<O>) => ToMany<Target, O>;
+    // Overloads, not an optional `options` with a `= {}` default: editors
+    // complete an options object from the default, which offers nothing.
+    readonly one: {
+        /** Declares a to-one relationship to `target`, e.g. `r.one("user")`. */
+        <const Target extends Targets>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+        ): ToOne<Target>;
+        /** Declares a to-one relationship to `target`, e.g. `r.one("user", { required: true })`. */
+        <const Target extends Targets, const O extends OneOptions>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+            /** The relationship object's `links` and `meta`, `data: false` to leave its linkage out of responses, and `required` for a to-one that is never empty: see {@link OneOptions}. */
+            options: O & OneOptions & StrictOneOptions<O>,
+        ): ToOne<Target, O>;
+    };
+    readonly many: {
+        /** Declares a to-many relationship to `target`, e.g. `r.many("post")`. */
+        <const Target extends Targets>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+        ): ToMany<Target>;
+        /** Declares a to-many relationship to `target`, e.g. `r.many("post", { links: { related: true } })`. */
+        <const Target extends Targets, const O extends Options>(
+            /** The resource type it points to, e.g. `"user"`. */
+            target: Target,
+            /** The relationship object's `links` and `meta`, and `data: false` to leave its linkage out of responses: see {@link Options}. */
+            options: O & Options & StrictOptions<O>,
+        ): ToMany<Target, O>;
+    };
 }
 
 // Makes a link name other than `self` and `related` a type error.
-type StrictOptions<O> = Definition.StrictObjectOptions<O, JsonApi.JsonApiRelationshipLinkName["Type"]>;
+type StrictOptions<O> = Definition.StrictObjectOptions<Omit<O, "data">, JsonApi.JsonApiRelationshipLinkName["Type"]>;
 
 // `StrictOptions`, with `required` allowed too.
 type StrictOneOptions<O> = StrictOptions<Omit<O, "required">>;
@@ -129,6 +169,24 @@ export type Target<
  * @since 0.1.0
  */
 export type IsRequired<R> = R extends ToOne<string, { readonly required: true }> ? true : false;
+
+/**
+ * Whether responses send the linkage of relationship `R`: `false` only when
+ * it sets `data: false`. See {@link Options}.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type HasData<R> = R extends { readonly options: { readonly data: false } } ? false : true;
+
+/**
+ * The names of the relationships whose linkage responses send, and so that
+ * `include` can name: all but those with `data: false`.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type DataNames<Rs> = { [K in keyof Rs]: HasData<Rs[K]> extends true ? K : never }[keyof Rs];
 
 /**
  * The linkage schema of relationship `R`, from the `Identifier` schema of its
@@ -196,6 +254,15 @@ export const isToMany = <Target extends string>(self: Relationship<Target>): sel
 export const isRequired = <Target extends string>(self: Relationship<Target>): boolean =>
     isToOne(self) && self.options.required === true;
 
+/**
+ * Returns `true` if responses send the relationship's linkage: unless it sets
+ * `data: false`. See {@link HasData}.
+ *
+ * @category guards
+ * @since 0.1.0
+ */
+export const hasData = <Target extends string>(self: Relationship<Target>): boolean => self.options.data !== false;
+
 // =============================================================================
 // Utilities
 // =============================================================================
@@ -230,7 +297,7 @@ const Proto = { [TypeId]: TypeId };
  * @category constructors
  * @since 0.1.0
  */
-export const one = <const Target extends string, const O extends OneOptions = {}>(target: Target, options?: O & StrictOneOptions<O>): ToOne<Target, O> =>
+export const one: Builder<string>["one"] = (target: string, options?: OneOptions) =>
     Object.setPrototypeOf({ _tag: "ToOne", target, options: options ?? {} }, Proto);
 
 /**
@@ -245,7 +312,7 @@ export const one = <const Target extends string, const O extends OneOptions = {}
  * @category constructors
  * @since 0.1.0
  */
-export const many = <const Target extends string, const O extends Options = {}>(target: Target, options?: O & StrictOptions<O>): ToMany<Target, O> =>
+export const many: Builder<string>["many"] = (target: string, options?: Options) =>
     Object.setPrototypeOf({ _tag: "ToMany", target, options: options ?? {} }, Proto);
 
 /**
