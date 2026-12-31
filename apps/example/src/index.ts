@@ -1,6 +1,6 @@
 import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
-import { Config, Effect, Layer } from "effect";
-import { HttpRouter, HttpStaticServer } from "effect/http";
+import { Config, Layer } from "effect";
+import { HttpRouter } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 import { Api } from "./api";
 import * as Middleware from "effected-jsonapi/Middleware";

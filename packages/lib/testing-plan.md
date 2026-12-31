@@ -285,13 +285,13 @@ From `TODO.md`'s test list. Each row is placed by `.docs/agents/test-guidance.md
 | A required to-one rejects `data: null` in a create and an update | `#crud-creating`, `#crud-updating` | `crud/creating.test.ts`, `crud/updating.test.ts` | — (`post.author`) |
 | An update accepts `data: null` for an optional to-one and `data: []` for a to-many, and rejects a to-one sent as an array | `#crud-updating-resource-relationships`, `UpdateRelationships` | `crud/updating.test.ts` | `post.editor`, `user.friends` |
 | `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent | `#document-top-level`, `JsonApiDocument` | `document/top-level.test.ts` | `GET /posts/:id/editor` |
-| A relationship that isn't loaded is left out, links and all | `#document-resource-object-relationships`, `RelationshipObjectMembers` | `document/resource-objects.test.ts` | A handler that doesn't load `friends` |
+| A relationship that isn't loaded is left out, links and all | `#document-resource-object-relationships`, `RelationshipObjectMembers` | `document/resource-objects.test.ts` | — (the posts in `/posts/1?include=author.posts` have no `author` loaded) |
 | A link object without `href` is rejected | `#document-links`, `JsonApiLink` | `document/top-level.test.ts`, decoding the schema | — |
 
 Order:
 
 1. The module and type tests (done).
-2. The fixture: `user.friends` (to-many, to `user`, with `data`, replaceable by an update) and `post.editor` (optional to-one, with `GET /posts/:id/editor`). Update the tests that list a resource's relationships.
+2. The fixture (done): `user.friends` (to-many, to `user`; user 1 is their own friend; replaced by an update) and `post.editor` (optional to-one, only post 1 has one; `GET /posts/:id/editor`).
 3. The conformance tests.
 
 When a row is done, remove it here and from `TODO.md`.

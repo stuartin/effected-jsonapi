@@ -33,8 +33,10 @@ describe("QueryParameters.Decoded", () => {
     });
 
     it("follows data relationships up to depth in include", () => {
-        expectTypeOf<QueryParameters.IncludePath<QueryParameters.Include<D, "user", 1>>>().toEqualTypeOf<"posts">();
-        expectTypeOf<QueryParameters.IncludePath<QueryParameters.Include<D, "user", 2>>>().toEqualTypeOf<"posts" | "posts.author">();
+        // Not `followers`, which has `data: false`.
+        expectTypeOf<QueryParameters.IncludePath<QueryParameters.Include<D, "user", 1>>>().toEqualTypeOf<"posts" | "friends">();
+        expectTypeOf<QueryParameters.IncludePath<QueryParameters.Include<D, "user", 2>>>()
+            .toEqualTypeOf<"posts" | "posts.author" | "posts.editor" | "friends" | "friends.posts" | "friends.friends">();
     });
 
     it("has fields for the type, and for each type it can include", () => {

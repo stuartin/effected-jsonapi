@@ -26,7 +26,7 @@ export class UsersGroup extends HttpApiGroup.make("users")
             query: user.QueryParameters,
             payload: user.DocumentCreate,
             success: user.Document.pipe(HttpApiSchema.status(201)),
-            error: [Errors.Forbidden],
+            error: [Errors.NotFound, Errors.Forbidden],
         }),
     )
     .add(
@@ -106,6 +106,15 @@ export class PostsGroup extends HttpApiGroup.make("posts")
     )
     .add(
         HttpApiEndpoint.get("author", "/:id/author", {
+            params: { id: post.Id },
+            query: user.QueryParameters,
+            success: user.Document,
+            error: [Errors.NotFound],
+        }),
+    )
+    .add(
+        // `data: null` for a post without an editor. See `JsonApi.JsonApiDocument`.
+        HttpApiEndpoint.get("editor", "/:id/editor", {
             params: { id: post.Id },
             query: user.QueryParameters,
             success: user.Document,

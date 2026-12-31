@@ -2,7 +2,7 @@ import { Effect, Layer } from "effect";
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
 import { Api } from "./api";
-import { byCursor, byNumber, data, loadPost, loadUser, postMatches, sortBy, userMatches } from "./data";
+import { byCursor, byNumber, data, loadEditor, loadPost, loadUser, postMatches, sortBy, userMatches } from "./data";
 import { serializer } from "./serializer";
 
 // See `JsonApiBehaviour.ResourceNotFound`.
@@ -19,11 +19,15 @@ const checkId = (id: string, expected: string) =>
         ? Effect.void
         : Effect.fail(new Errors.Conflict({ detail: `The id "${id}" isn't this resource's, "${expected}".`, source: { pointer: "/data/id" } }));
 
-// The author a request names, which must exist. See `JsonApiBehaviour.RelatedResourceNotFound`.
-const findAuthor = (id: string) =>
+// A user a request's relationship names, which must exist. See `JsonApiBehaviour.RelatedResourceNotFound`.
+const findRelated = (id: string, pointer: string) =>
     data.users.some((user) => user.id === id)
         ? Effect.succeed(id)
-        : Effect.fail(new Errors.NotFound({ detail: `User "${id}" was not found.`, source: { pointer: "/data/relationships/author/data" } }));
+        : Effect.fail(new Errors.NotFound({ detail: `User "${id}" was not found.`, source: { pointer } }));
+
+// The ids of a to-many relationship's linkage, each of which must exist.
+const findFriends = (linkage: ReadonlyArray<{ readonly id: string }>) =>
+    Effect.forEach(linkage, ({ id }, index) => findRelated(id, `/data/relationships/friends/data/${index}`));
 
 const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (handlers) =>
     Effect.succeed(
@@ -49,8 +53,10 @@ const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (h
                             links: { about: "/docs/errors/client-id-unsupported" },
                         });
                     }
+                    const friends = yield* findFriends(payload.data.relationships?.friends?.data ?? []);
                     const user = { id: crypto.randomUUID(), ...payload.data.attributes };
                     data.users.push(user);
+                    data.friends[user.id] = friends;
                     return serializer.user.toDocument(loadUser(user), query, { url: request.url });
                 }))
             .handle("update", ({ params, payload, query, request }) =>
@@ -66,9 +72,13 @@ const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (h
                     if (attributes?.email !== undefined && data.users.some((user) => user.email === attributes.email && user.id !== params.id)) {
                         return yield* new Errors.Conflict({ detail: "The email is taken.", source: { pointer: "/data/attributes/email" } });
                     }
+                    // Checked before anything changes. See `JsonApiBehaviour.AtomicRequests`.
+                    const friends = relationships?.friends === undefined ? undefined : yield* findFriends(relationships.friends.data);
                     // Missing attributes keep their values. See `JsonApiBehaviour.PartialUpdate`.
                     const user = { ...current, ...attributes };
                     data.users[data.users.indexOf(current)] = user;
+                    // See `JsonApiBehaviour.UpdateRelationships`.
+                    if (friends !== undefined) data.friends[user.id] = friends;
                     return serializer.user.toDocument(loadUser(user), query, { url: request.url });
                 }))
             .handle("delete", ({ params }) =>
@@ -105,9 +115,12 @@ const postsHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "posts", (h
                     if (id !== undefined && data.posts.some((post) => post.id === id)) {
                         return yield* new Errors.Conflict({ detail: `Post "${id}" already exists.`, source: { pointer: "/data/id" } });
                     }
-                    const authorId = yield* findAuthor(relationships.author.data.id);
+                    const authorId = yield* findRelated(relationships.author.data.id, "/data/relationships/author/data");
+                    const editor = relationships.editor?.data;
+                    const editorId = editor == null ? undefined : yield* findRelated(editor.id, "/data/relationships/editor/data");
                     const post = { id: id ?? crypto.randomUUID(), ...attributes, authorId };
                     data.posts.push(post);
+                    data.editors[post.id] = editorId;
                     const body = serializer.post.toDocument(loadPost(post), query, { url: request.url });
                     // `Location` is the new resource's `self` link. See `JsonApiBehaviour.CreatedLocation`.
                     return HttpApiSchema.withHeaders({ body, headers: { location: `/posts/${post.id}` } });
@@ -118,15 +131,23 @@ const postsHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "posts", (h
                     const { id, attributes, relationships } = payload.data;
                     yield* checkId(id, params.id);
                     // Checked before anything changes. See `JsonApiBehaviour.AtomicRequests`.
-                    const authorId = relationships?.author === undefined ? current.authorId : yield* findAuthor(relationships.author.data.id);
+                    const authorId = relationships?.author === undefined
+                        ? current.authorId
+                        : yield* findRelated(relationships.author.data.id, "/data/relationships/author/data");
+                    // `data: null` removes the editor. See `JsonApiBehaviour.UpdateRelationships`.
+                    const editor = relationships?.editor?.data;
+                    const editorId = editor == null ? undefined : yield* findRelated(editor.id, "/data/relationships/editor/data");
                     const post = { ...current, ...attributes, authorId };
                     data.posts[data.posts.indexOf(current)] = post;
+                    if (relationships?.editor !== undefined) data.editors[post.id] = editorId;
                     return serializer.post.toDocument(loadPost(post), query, { url: request.url });
                 }))
             .handle("delete", ({ params }) => Effect.asVoid(findPost(params.id)))
             .handle("author", ({ params, query, request }) =>
                 Effect.flatMap(findPost(params.id), (post) =>
-                    Effect.map(findUser(post.authorId), (user) => serializer.user.toDocument(loadUser(user), query, { url: request.url })))),
+                    Effect.map(findUser(post.authorId), (user) => serializer.user.toDocument(loadUser(user), query, { url: request.url }))))
+            .handle("editor", ({ params, query, request }) =>
+                Effect.map(findPost(params.id), (post) => serializer.user.toDocument(loadEditor(post), query, { url: request.url }))),
     ));
 
 /**

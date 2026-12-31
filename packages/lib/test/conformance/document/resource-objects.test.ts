@@ -25,7 +25,10 @@ layer(Fixture.layer)((it) => {
                         type: "post",
                         id: "1",
                         attributes: { title: "Notes on the Analytical Engine", authorId: "1" },
-                        relationships: { author: { data: { type: "user", id: "1" }, links: { related: "/posts/1/author" } } },
+                        relationships: {
+                            author: { data: { type: "user", id: "1" }, links: { related: "/posts/1/author" } },
+                            editor: { data: { type: "user", id: "3" } },
+                        },
                         links: { self: "/posts/1" },
                     });
                 }));
