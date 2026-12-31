@@ -1340,6 +1340,63 @@ export declare namespace JsonApiBehaviour {
      */
     export type IncludedResources = "MUST";
     /**
+     * A top-level `self` link repeats every query parameter the client sent,
+     * so it refetches the same data.
+     *
+     * Enforced by the serializer: `self` is the request `url`'s path and full
+     * query, joined to `baseUrl`.
+     *
+     * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}.
+     *
+     * @since 0.1.0
+     */
+    export type TopLevelSelf = "SHOULD";
+    /**
+     * Sort fields are applied in the order given.
+     *
+     * Left to the handler: the decoded `sort` lists the fields in the order
+     * the client sent them.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-sorting | JSON:API: Sorting}.
+     *
+     * @since 0.1.0
+     */
+    export type SortOrder = "SHOULD";
+    /**
+     * The order the pagination links imply, `first` to `last`, is the
+     * collection's sort order.
+     *
+     * Left to the handler, which pages through the sorted collection.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-pagination | JSON:API: Pagination}.
+     *
+     * @since 0.1.0
+     */
+    export type PaginationOrder = "MUST";
+    /**
+     * A server supports `GET` on every top-level `self`, resource `self` and
+     * relationship `related` link it sends.
+     *
+     * Left to the API: each link the serializer sends needs a route.
+     *
+     * See {@link https://jsonapi.org/format/#fetching-resources | JSON:API: Fetching Resources}.
+     *
+     * @since 0.1.0
+     */
+    export type FetchableLinks = "MUST";
+    /**
+     * A relationship's `related` link is a valid URL even when the
+     * relationship is empty, and doesn't change when its members do.
+     *
+     * Left to the serializer's link functions: build it from the owner, e.g.
+     * `/posts/1/author`, not from the related resource, e.g. `/users/2`.
+     *
+     * See {@link https://jsonapi.org/format/#document-resource-object-related-resource-links | JSON:API: Related Resource Links}.
+     *
+     * @since 0.1.0
+     */
+    export type RelatedLinks = "MUST";
+    /**
      * A relationship in a `PATCH` request has a `data` member, which replaces
      * its value.
      *

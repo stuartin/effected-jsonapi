@@ -516,6 +516,7 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         const jsonapi = definition.jsonapi === undefined ? {} : { jsonapi: definition.jsonapi };
 
         // The top-level links that `document` declares: `self` from `url`,
+        // with its full query (see `JsonApi.JsonApiBehaviour.TopLevelSelf`),
         // the others from the implementation.
         const toDocumentLinks = (url: string | URL) => Object.fromEntries(linkNames.map((name) =>
             [name, toLink(name === "self" ? pagePath(url) : documentLinks?.[name] ?? null)]));
