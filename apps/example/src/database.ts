@@ -70,6 +70,7 @@ const data: { [T in TableName]: Array<Row<T>> } = {
         { id: "4", title: "The First Compiler", content: "...", authorId: "3" },
         { id: "5", title: "A Bug in the Relay", content: "...", authorId: "3" },
         { id: "6", title: "Sketch of the Analytical Engine", content: "...", authorId: "1" },
+        { id: "6", title: "demo", content: "...", authorId: "2" },
     ],
 }
 

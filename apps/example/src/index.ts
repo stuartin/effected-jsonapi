@@ -41,3 +41,48 @@ const main = HttpRouter.serve(AllRouteLayers).pipe(
 );
 
 BunRuntime.runMain(main);
+
+
+
+import { Context, Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+
+export class ApiClient extends Context.Service<ApiClient>()("ApiClient", {
+    make: HttpApiClient.make(Api, {
+        baseUrl: "http://localhost:3000",
+    }),
+}) {
+    static readonly layer = Layer.effect(this, this.make).pipe(
+        Layer.provide(FetchHttpClient.layer),
+    );
+}
+
+const program = Effect.gen(function* () {
+
+    const api = yield* ApiClient
+
+    // Find post titled `demo`
+    // Include the author of the post
+    const posts = yield* api.posts.list({
+        query: {
+            include: { author: true },
+            filter: { title: "demo" }
+        }
+    })
+
+    console.log(posts)
+    // {
+    //   "data": [
+    //     {"type": "post", "id": "6", "attributes": {"title": "demo", "content": "...", "authorId": "2"}, "relationships": {"author": {"data": {"type": "user", "id": "2"}, "links": {"related": "/users/2"}}}, "links": {"self": "/posts/6"}}
+    //   ],
+    //   "included": [
+    //     {"type": "user", "id": "2", "attributes": {"name": "Alan Turing", "email": "alan@example.com"}, "links": {"self": "/users/2"}}
+    //   ],
+    //   "jsonapi": {"version": "1.1"},
+    //   "links": {"self": "/posts?include=author&filter%5Btitle%5D=demo", "first": "/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10", "last": "/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10", "prev": null, "next": null},
+    //   "meta": {"page": {"currPage": 1, "nextPage": null, "pageSize": 10, "prevPage": null, "total": 1}}
+    // }
+}).pipe(
+    Effect.provide(ApiClient.layer)
+)
