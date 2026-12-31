@@ -129,6 +129,7 @@ import * as QueryParameters from "effected-jsonapi/QueryParameters";
 import { Api } from "./api.ts";
 import { serializer } from "./serializer.ts";
 import { pageStrategy } from "./registry.ts";
+import { findPost, listPosts } from "./data.ts";
 
 const PostRoutesLayer = HttpApiBuilder.group(Api, "posts", (handlers) =>
   Effect.succeed(
@@ -153,7 +154,9 @@ const PostRoutesLayer = HttpApiBuilder.group(Api, "posts", (handlers) =>
       .handle("list", ({ query, request }) =>
         Effect.gen(function* () {
           const { number, size } = query.page ?? pageStrategy.defaultPage;
-          const { posts, total } = yield* listPosts(query.filter, number, size);
+          const { posts, total } = yield* listPosts(query.filter, number, size, {
+            author: QueryParameters.hasInclude(query, "author"),
+          });
 
           return serializer.post.toDocumentCollection(posts, query, {
             url: request.url,
@@ -172,7 +175,7 @@ export const ApiLayer = HttpApiBuilder.layer(Api).pipe(
 );
 ```
 
-> `findPost` and `listPosts` stand for your own data access.
+> `data.ts` stands for your own data access: `findPost` and `listPosts` load posts, and each post's author when asked.
 >
 > For a full server, with create, update, delete and an in-memory drizzle-esque database, see the [example app](https://github.com/stuartin/effected-jsonapi/tree/main/apps/example).
 
@@ -197,7 +200,7 @@ export class ApiClient extends Context.Service<ApiClient>()("ApiClient", {
   );
 }
 
-const program = Effect.gen(function* () {
+export const program = Effect.gen(function* () {
   const api = yield* ApiClient;
 
   // Find posts titled `demo`
@@ -214,27 +217,23 @@ const program = Effect.gen(function* () {
   //   "data": [
   //     {
   //       "type": "post",
-  //       "id": "6",
-  //       "attributes": {"title": "demo", "content": "...", "authorId": "2"},
-  //       "relationships": {
-  //         "author": {"data": {"type": "user", "id": "2"}, "links": {"related": "/users/2"}}
-  //       },
-  //       "links": {"self": "/posts/6"}
+  //       "id": "3",
+  //       "attributes": {"title": "demo", "authorId": "2"},
+  //       "relationships": {"author": {"data": {"type": "user", "id": "2"}}},
+  //       "links": {"self": "https://api.example.com/posts/3"}
   //     }
   //   ],
   //   "included": [
   //     {
   //       "type": "user",
   //       "id": "2",
-  //       "attributes": {"name": "Alan Turing", "email": "alan@example.com"},
-  //       "links": {"self": "/users/2"}
+  //       "attributes": {"name": "Alan Turing"},
+  //       "links": {"self": "https://api.example.com/users/2"}
   //     }
   //   ],
-  //   "jsonapi": {"version": "1.1"},
   //   "links": {
-  //     "self": "/posts?include=author&filter%5Btitle%5D=demo",
-  //     "first": "/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10",
-  //     "last": "/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10",
+  //     "first": "https://api.example.com/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10",
+  //     "last": "https://api.example.com/posts?include=author&filter%5Btitle%5D=demo&page%5Bnumber%5D=1&page%5Bsize%5D=10",
   //     "prev": null,
   //     "next": null
   //   },
@@ -254,6 +253,7 @@ You may want to use the API outside Effect, currently the library only supports 
 Most frameworks and libraries allow mounting a fetch handler, refer to their documentation
 
 ```ts
+// server.ts
 import { Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { ApiLayer } from "./app.ts";
@@ -309,7 +309,7 @@ GET /posts
 
 ```ts
 {
-  include: { author: {} },
+  include: { author: true },
   fields: { post: ["title"] },
   sort: [{ field: "title", direction: "desc" }],
   filter: { author: { name: "Ada" } },

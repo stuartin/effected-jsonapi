@@ -50,6 +50,10 @@ Module tests sit next to their module, as `src/<Module>.test.ts` and `src/<Modul
 
 When a type depends on the registry's shape (`Serializer`, `QueryParameters`, `Relationship`), check it in `.test-d.ts` with `expectTypeOf` and `@ts-expect-error`, against the fixture registry.
 
+## README
+
+Each `// <file>.ts` code block in `packages/lib/README.md` is a file in `packages/lib/test/readme/`, which `bun run check` type-checks. `test/readme.test.ts` keeps them equal, runs the client against the README's own server, and checks the logged response and the query parameters notes. Change a block and its file together; regenerate a documented response from the test's output.
+
 ## With every change
 
 - A new or changed `JsonApi` anchor link: add or move its conformance block.
