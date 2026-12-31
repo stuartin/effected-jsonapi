@@ -22,6 +22,8 @@ When a fact is reachable both ways, conformance asserts the contract (status, `s
 
 Conformance tests live in `packages/lib/test/conformance/`. They send raw `Request`s to the fixture API in `test/fixture/`, which is built from public modules only (`effected-jsonapi/<Module>`). Every response body is decoded against the `JsonApi` document schemas by `test/utils.ts`.
 
+When a test needs something the fixture lacks, extend the fixture; a different middleware configuration is an option of `make` in `test/fixture/layer.ts`. Don't test against `apps/example`: it's a demo and keeps changing.
+
 Group the tests by the spec:
 
 - Folder: the spec chapter (`document/`, `fetching/`, `crud/`, `errors/`).
