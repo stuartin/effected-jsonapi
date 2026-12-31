@@ -3,7 +3,7 @@ import * as Errors from "effected-jsonapi/Errors";
 import * as Middleware from "effected-jsonapi/Middleware";
 import { registry } from "./registry";
 
-const { user } = registry.resources;
+const { user, post } = registry.resources;
 
 export class UsersGroup extends HttpApiGroup.make("users")
     .add(
@@ -29,7 +29,25 @@ export class UsersGroup extends HttpApiGroup.make("users")
     )
     .prefix("/users") { }
 
+export class PostsGroup extends HttpApiGroup.make("posts")
+    .add(
+        HttpApiEndpoint.get("get", "/:id", {
+            params: { id: post.Id },
+            query: post.QueryParameters,
+            success: post.Document,
+            error: [Errors.NotFound],
+        }),
+    )
+    .add(
+        HttpApiEndpoint.get("list", "/", {
+            query: post.QueryParametersCollection,
+            success: post.DocumentCollection,
+        }),
+    )
+    .prefix("/posts") { }
+
 export class Api extends HttpApi.make("fixture")
     .add(UsersGroup)
+    .add(PostsGroup)
     .middleware(Middleware.ErrorDocument)
     .middleware(Middleware.ContentNegotiation) { }

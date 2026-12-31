@@ -34,7 +34,7 @@ The costs: two dev dependencies (`vitest`, `@effect/vitest`), and Vitest starts 
 - Add `vitest` and `@effect/vitest` to `packages/lib` `devDependencies`.
 - In `packages/lib/package.json`, set `"test": "vitest run"`. The root `bun run test` already filters to this package.
 - Add `packages/lib/vitest.config.ts`:
-  - `resolve.conditions: ["source"]`, so `effected-jsonapi/<Module>` resolves to `src/` without building. Check that the workspace link resolves the package's import of itself; if it doesn't, use `resolve.alias`.
+  - `resolve.alias` maps `effected-jsonapi/<Module>` to `src/<Module>.ts`. Without it, the package resolves its own name to a stale `dist`: `resolve.conditions` is ignored there.
   - `test.include: ["src/**/*.test.ts", "test/**/*.test.ts"]`.
   - `test.typecheck: { enabled: true, include: ["src/**/*.test-d.ts"] }`.
 - Replace the `bun:test` placeholder in `src/Definition.test.ts`.

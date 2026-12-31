@@ -1,40 +1,54 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
-import * as QueryParameters from "effected-jsonapi/QueryParameters";
 import { Api } from "./api";
-import { data } from "./data";
+import { data, loadPost, loadUser } from "./data";
 import { serializer } from "./serializer";
-import type { UserSchema } from "./registry";
 
-// A user with `posts` loaded when `include` asks for them.
-const withPosts = (user: typeof UserSchema.Type, query: QueryParameters.DecodedAny) =>
-    QueryParameters.hasInclude(query, "posts")
-        ? { ...user, posts: data.posts.filter((post) => post.authorId === user.id) }
-        : user;
+const notFound = (type: string, id: string) => new Errors.NotFound({ detail: `${type} "${id}" was not found.` });
 
-export const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
+// The rows of page `number`, `size` rows a page.
+const page = <A>(rows: ReadonlyArray<A>, { number, size }: { readonly number: number; readonly size: number }) =>
+    rows.slice((number - 1) * size, number * size);
+
+const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
     Effect.succeed(
         handlers
             .handle("get", ({ params, query, request }) =>
                 Effect.gen(function* () {
                     const user = data.users.find((user) => user.id === params.id);
-                    if (user === undefined) return yield* new Errors.NotFound({ detail: `User "${params.id}" was not found.` });
-                    return serializer.user.toDocument(withPosts(user, query), query, { url: request.url });
+                    if (user === undefined) return yield* notFound("User", params.id);
+                    return serializer.user.toDocument(loadUser(user), query, { url: request.url });
                 }))
             .handle("list", ({ query, request }) =>
-                Effect.sync(() => {
-                    const { number, size } = query.page;
-                    const users = data.users.slice((number - 1) * size, number * size).map((user) => withPosts(user, query));
-                    return serializer.user.toDocumentCollection(users, query, {
+                Effect.sync(() =>
+                    serializer.user.toDocumentCollection(page(data.users, query.page).map(loadUser), query, {
                         url: request.url,
                         pagination: { total: data.users.length },
-                    });
-                }))
+                    })))
             .handle("create", ({ payload, query, request }) =>
                 Effect.sync(() => {
                     const user = { id: String(data.users.length + 1), ...payload.data.attributes };
                     data.users.push(user);
-                    return serializer.user.toDocument(withPosts(user, query), query, { url: request.url });
+                    return serializer.user.toDocument(loadUser(user), query, { url: request.url });
                 })),
     ));
+
+const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
+    Effect.succeed(
+        handlers
+            .handle("get", ({ params, query, request }) =>
+                Effect.gen(function* () {
+                    const post = data.posts.find((post) => post.id === params.id);
+                    if (post === undefined) return yield* notFound("Post", params.id);
+                    return serializer.post.toDocument(loadPost(post), query, { url: request.url });
+                }))
+            .handle("list", ({ query, request }) =>
+                Effect.sync(() =>
+                    serializer.post.toDocumentCollection(page(data.posts, query.page).map(loadPost), query, {
+                        url: request.url,
+                        pagination: { total: data.posts.length },
+                    }))),
+    ));
+
+export const HandlersLayer = Layer.mergeAll(UsersHandlers, PostsHandlers);

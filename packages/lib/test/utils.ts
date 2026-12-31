@@ -1,4 +1,5 @@
 import { Context, Effect, Predicate, Schema } from "effect";
+import * as Registry from "effected-jsonapi/Registry";
 import * as JsonApi from "../src/JsonApi";
 
 /** The JSON:API media type, sent by default on every request. */
@@ -57,3 +58,15 @@ export const request = Effect.fn("request")(function* (method: string, path: str
     }
     return { status: response.status, headers: response.headers, body } satisfies Result;
 });
+
+/**
+ * A thunk that makes a registry from `resources` and `relationships`, typed
+ * loosely so a test can pass what the types reject, e.g. an invalid name.
+ */
+export const makeRegistry = (
+    resources: { readonly [type: string]: unknown },
+    relationships?: { readonly [type: string]: (r: any) => unknown },
+) => () => {
+    const registry = Registry.make(resources as never) as { relationships: (input: unknown) => unknown };
+    return relationships === undefined ? registry : registry.relationships(relationships);
+};

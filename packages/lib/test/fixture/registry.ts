@@ -22,12 +22,16 @@ const queryParameters = QueryParameters.make({
     page: true,
 });
 
-/** The fixture's contract: `user` and `post`, related both ways. */
+/**
+ * The fixture's contract: `user` and `post`, related both ways. `user` also
+ * has a `describedby` link, relationship `meta` on `posts`, and `followers`,
+ * a relationship with `data: false`.
+ */
 export const registry = Registry.make({
     user: {
         model: UserSchema,
         queryParameters,
-        document: { links: { self: true } },
+        document: { links: { self: true, describedby: true } },
         resource: { links: { self: true } },
     },
     post: {
@@ -37,6 +41,9 @@ export const registry = Registry.make({
         resource: { links: { self: true } },
     },
 }, { jsonapi: { version: "1.1" } }).relationships({
-    user: (r) => ({ posts: r.many("post", { links: { related: true } }) }),
+    user: (r) => ({
+        posts: r.many("post", { links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }),
+        followers: r.many("user", { data: false, links: { related: true } }),
+    }),
     post: (r) => ({ author: r.one("user", { required: true, links: { related: true } }) }),
 });

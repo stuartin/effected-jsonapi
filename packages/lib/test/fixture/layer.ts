@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import * as Middleware from "effected-jsonapi/Middleware";
 import { Client } from "../utils";
 import { Api } from "./api";
-import { UsersHandlers } from "./handlers";
+import { HandlersLayer } from "./handlers";
 
 export interface Options {
     /** Adds `Middleware.layerAcceptJson`. */
@@ -18,7 +18,7 @@ export interface Options {
 /** The fixture API as a `Client`, with the middleware configured by `options`. */
 export const make = (options: Options = {}): Layer.Layer<Client> => {
     const ApiLayer = HttpApiBuilder.layer(Api).pipe(
-        Layer.provide(UsersHandlers),
+        Layer.provide(HandlersLayer),
         Layer.provide(Middleware.layerErrorDocument({ includeDetails: options.includeDetails })),
         Layer.provide(Middleware.layerContentNegotiation({ allowCharset: options.allowCharset })),
     );
