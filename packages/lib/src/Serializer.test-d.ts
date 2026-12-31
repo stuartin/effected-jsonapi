@@ -101,6 +101,31 @@ describe("ResourceSerializer.toDocument", () => {
         serializer.post.toDocument({ ...notes, author: { id: "1", name: "Ada Lovelace" } }, {}, { url });
     });
 
+    it("never takes null for a required to-one", () => {
+        serializer.post.toDocument({ ...notes, author: { id: "1" } }, {}, { url });
+        // @ts-expect-error `author` is required.
+        serializer.post.toDocument({ ...notes, author: null }, {}, { url });
+    });
+
+    it("takes a full model, or nothing, for a relationship a decoded query may include", () => {
+        const query = {} as typeof user.QueryParameters.Type;
+        serializer.user.toDocument(ada, query, { url });
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: ada }] }, query, { url });
+        // @ts-expect-error an identifier isn't a full post.
+        serializer.user.toDocument({ ...ada, posts: [{ id: "1" }] }, query, { url });
+        // Beyond the include depth, `author.posts` takes identifiers.
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { ...ada, posts: [{ id: "1" }] } }] }, query, { url });
+    });
+
+    it("takes identifiers for the relationships a literal include doesn't name", () => {
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { id: "1" } }] }, { include: { posts: {} } }, { url });
+        // An identifier that isn't a fresh literal may have more members.
+        const author = { id: "1", name: "Ada Lovelace" };
+        serializer.post.toDocument({ ...notes, author }, {}, { url });
+        // @ts-expect-error a fresh literal has only the id.
+        serializer.post.toDocument({ ...notes, author: { id: "1", name: "Ada Lovelace" } }, {}, { url });
+    });
+
     it("takes only the type's include paths and fields", () => {
         // @ts-expect-error `bogus` isn't a relationship.
         serializer.user.toDocument(ada, { include: { bogus: true } }, { url });

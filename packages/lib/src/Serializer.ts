@@ -205,7 +205,7 @@ export type ResourceOptions<D extends Definition.Definitions, T extends keyof D 
     & Member<"document", Member<"links", { readonly [Name in Exclude<Definition.LinkNames<D[T]["document"]>, "self">]: JsonApi.JsonApiLink["Type"] }>>
     & Member<"resource", ObjectFunctions<D[T]["resource"], ResourceArgs<D, T>>>
     & Member<"relationships", {
-        readonly [K in keyof D[T]["relationships"] as IsEmpty<ObjectFunctions<D[T]["relationships"][K]["options"], {}>> extends true ? never : K]:
+        readonly [K in keyof D[T]["relationships"]as IsEmpty<ObjectFunctions<D[T]["relationships"][K]["options"], {}>> extends true ? never : K]:
         ObjectFunctions<
             D[T]["relationships"][K]["options"],
             // Without linkage there are no `related` identifiers.
