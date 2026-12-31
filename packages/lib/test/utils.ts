@@ -70,3 +70,10 @@ export const makeRegistry = (
     const registry = Registry.make(resources as never) as { relationships: (input: unknown) => unknown };
     return relationships === undefined ? registry : registry.relationships(relationships);
 };
+
+/** The `source` of an error document's first error. */
+export const sourceOf = (body: unknown): unknown => (body as { readonly errors: ReadonlyArray<{ readonly source?: unknown }> }).errors[0]?.source;
+
+/** The ids of a document's primary data, in order. */
+export const idsOf = (body: unknown): ReadonlyArray<string> =>
+    ([] as ReadonlyArray<{ readonly id: string }>).concat((body as { readonly data: never }).data).map(({ id }) => id);

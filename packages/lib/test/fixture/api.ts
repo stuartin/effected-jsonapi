@@ -27,6 +27,22 @@ export class UsersGroup extends HttpApiGroup.make("users")
             success: user.Document.pipe(HttpApiSchema.status(201)),
         }),
     )
+    .add(
+        HttpApiEndpoint.get("posts", "/:id/posts", {
+            params: { id: user.Id },
+            query: post.QueryParametersCollection,
+            success: post.DocumentCollection,
+            error: [Errors.NotFound],
+        }),
+    )
+    .add(
+        HttpApiEndpoint.get("followers", "/:id/followers", {
+            params: { id: user.Id },
+            query: user.QueryParametersCollection,
+            success: user.DocumentCollection,
+            error: [Errors.NotFound],
+        }),
+    )
     .prefix("/users") { }
 
 export class PostsGroup extends HttpApiGroup.make("posts")
@@ -42,6 +58,14 @@ export class PostsGroup extends HttpApiGroup.make("posts")
         HttpApiEndpoint.get("list", "/", {
             query: post.QueryParametersCollection,
             success: post.DocumentCollection,
+        }),
+    )
+    .add(
+        HttpApiEndpoint.get("author", "/:id/author", {
+            params: { id: post.Id },
+            query: user.QueryParameters,
+            success: user.Document,
+            error: [Errors.NotFound],
         }),
     )
     .prefix("/posts") { }

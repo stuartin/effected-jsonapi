@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import type * as JsonApi from "../../../src/JsonApi";
 import * as Fixture from "../../fixture/layer";
 import { registry } from "../../fixture/registry";
-import { makeRegistry, request } from "../../utils";
+import { makeRegistry, request, sourceOf } from "../../utils";
 
 const { user, post } = registry.resources;
 
@@ -29,7 +29,7 @@ layer(Fixture.layer)((it) => {
                 Effect.gen(function* () {
                     const res = yield* request("POST", "/users", { body: {} });
                     assert.strictEqual(res.status, 400);
-                    assert.deepStrictEqual((res.body as { errors: ReadonlyArray<{ source?: unknown }> }).errors[0]?.source, { pointer: "/data" });
+                    assert.deepStrictEqual(sourceOf(res.body), { pointer: "/data" });
                 }));
         });
 

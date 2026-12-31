@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type * as JsonApi from "../../src/JsonApi";
 import * as Fixture from "../fixture/layer";
 import { registry } from "../fixture/registry";
-import { jsonApi, request } from "../utils";
+import { jsonApi, request, sourceOf } from "../utils";
 
 const { user } = registry.resources;
 
@@ -16,8 +16,7 @@ const create = (contentType: string) =>
 
 const get = (accept: string) => request("GET", "/users/1", { headers: { accept }, schema: user.Document });
 
-const assertSource = (body: unknown, header: string) =>
-    assert.deepStrictEqual((body as { errors: ReadonlyArray<{ source?: unknown }> }).errors[0]?.source, { header });
+const assertSource = (body: unknown, header: string) => assert.deepStrictEqual(sourceOf(body), { header });
 
 describe("#content-negotiation", () => {
     /** {@link JsonApi.JsonApiBehaviour.MediaType} */

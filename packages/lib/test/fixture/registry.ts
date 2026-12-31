@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import * as Pagination from "effected-jsonapi/Pagination";
 import * as QueryParameters from "effected-jsonapi/QueryParameters";
 import * as Registry from "effected-jsonapi/Registry";
 
@@ -14,29 +15,23 @@ export const PostSchema = Schema.Struct({
     authorId: Schema.String,
 });
 
-const queryParameters = QueryParameters.make({
-    include: { depth: 2 },
-    fields: true,
-    sort: true,
-    filter: { depth: 2 },
-    page: true,
-});
+const options = { include: { depth: 2 }, fields: true, sort: true, filter: { depth: 2 } } as const;
 
 /**
  * The fixture's contract: `user` and `post`, related both ways. `user` also
  * has a `describedby` link, relationship `meta` on `posts`, and `followers`,
- * a relationship with `data: false`.
+ * a relationship with `data: false`. `user` pages by number, `post` by cursor.
  */
 export const registry = Registry.make({
     user: {
         model: UserSchema,
-        queryParameters,
+        queryParameters: QueryParameters.make({ ...options, page: true }),
         document: { links: { self: true, describedby: true } },
         resource: { links: { self: true } },
     },
     post: {
         model: PostSchema,
-        queryParameters,
+        queryParameters: QueryParameters.make({ ...options, page: { strategy: Pagination.CursorStrategy() } }),
         document: { links: { self: true } },
         resource: { links: { self: true } },
     },

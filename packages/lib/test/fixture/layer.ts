@@ -17,7 +17,7 @@ export interface Options {
 
 /** The fixture API as a `Client`, with the middleware configured by `options`. */
 export const make = (options: Options = {}): Layer.Layer<Client> => {
-    const ApiLayer = HttpApiBuilder.layer(Api).pipe(
+    const ApiLayer = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
         Layer.provide(HandlersLayer),
         Layer.provide(Middleware.layerErrorDocument({ includeDetails: options.includeDetails })),
         Layer.provide(Middleware.layerContentNegotiation({ allowCharset: options.allowCharset })),
