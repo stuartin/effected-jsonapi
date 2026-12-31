@@ -850,9 +850,12 @@ export const JsonApiErrorDocument: JsonApiErrorDocument = Schema.Struct({
 // JSON:API query parameters
 // =============================================================================
 
-// "a,b" <-> ["a", "b"]
-const commaSeparated = <Item extends Schema.Codec<any, string>>(item: Item) =>
-    Schema.String.pipe(Schema.decodeTo(Schema.Array(item), {
+// "a,b" <-> ["a", "b"], each `key` at most once, e.g. `sort=-name,name` fails.
+const commaSeparated = <Item extends Schema.Codec<any, string>>(item: Item, key: (item: Item["Type"]) => unknown = (item) => item) =>
+    Schema.String.pipe(Schema.decodeTo(Schema.Array(item).check(Schema.makeFilter(
+        (items: ReadonlyArray<Item["Type"]>) => new Set(items.map(key)).size === items.length,
+        { expected: "each value at most once", arbitraryConstraint: { uniqueBy: key } },
+    )), {
         decode: SchemaGetter.split(),
         encode: SchemaGetter.transform((items: ReadonlyArray<Item["Type"]>) => items.join(",")),
     }));
@@ -864,6 +867,9 @@ const oneOf = <const Value extends string>(values: ReadonlyArray<Value>): Schema
 /**
  * The `include` query parameter: comma-separated relationship paths, e.g.
  * `comments.author`, whose resources are returned in `included`.
+ *
+ * @remarks
+ * A path sent twice fails to decode.
  *
  * See {@link JsonApiBehaviour.UnsupportedInclude} and
  * {@link JsonApiBehaviour.FullLinkage}.
@@ -891,8 +897,8 @@ export const JsonApiQueryInclude = <const Path extends string>(paths: ReadonlyAr
  * `fields[user]=name,posts`.
  *
  * @remarks
- * Decoded, the members are grouped by type. See
- * {@link JsonApiBehaviour.SparseFieldsets}.
+ * Decoded, the members are grouped by type. A field sent twice for one type
+ * fails to decode. See {@link JsonApiBehaviour.SparseFieldsets}.
  *
  * See {@link https://jsonapi.org/format/#fetching-sparse-fieldsets | JSON:API: Sparse Fieldsets}
  * and {@link https://jsonapi.org/format/#query-parameters-families | JSON:API: Query Parameter Families}.
@@ -946,6 +952,9 @@ export const JsonApiQuerySortField = <Field extends Schema.Top>(field: Field): J
  * The `sort` query parameter: comma-separated sort fields, applied in order,
  * each ascending or, prefixed with `-`, descending, e.g. `-created,title`.
  *
+ * @remarks
+ * A field sent twice, in either direction, fails to decode, e.g. `-name,name`.
+ *
  * See {@link JsonApiBehaviour.UnsupportedSort}.
  *
  * See {@link https://jsonapi.org/format/#fetching-sorting | JSON:API: Sorting}.
@@ -964,7 +973,7 @@ export interface JsonApiQuerySort<Field extends string>
  * @since 0.1.0
  */
 export const JsonApiQuerySort = <const Field extends string>(fields: ReadonlyArray<Field>): JsonApiQuerySort<Field> =>
-    commaSeparated(sortFieldFromString(oneOf(fields))) as any;
+    commaSeparated(sortFieldFromString(oneOf(fields)), ({ field }) => field) as any;
 
 // "-name" <-> { field: "name", direction: "desc" }
 const sortFieldFromString = (field: Schema.Codec<string>) =>
@@ -1637,7 +1646,8 @@ export declare namespace JsonApiBehaviour {
     /**
      * A server MAY stop at the first problem or report several.
      *
-     * Request decoding failures report the first problem only.
+     * The library always reports one problem: request decoding stops at the
+     * first, and each `Errors` class responds with a one-error document.
      *
      * See {@link https://jsonapi.org/format/#errors-processing | JSON:API: Processing Errors}.
      *
@@ -1648,8 +1658,8 @@ export declare namespace JsonApiBehaviour {
      * A response with several errors SHOULD use the most generally applicable
      * status, e.g. `400` for several `4xx` errors.
      *
-     * Not applicable to request decoding, which reports one error; left to
-     * the handler when it reports several.
+     * Not applicable: the library always responds with one error, whose
+     * status is the response's.
      *
      * See {@link https://jsonapi.org/format/#errors-processing | JSON:API: Processing Errors}.
      *

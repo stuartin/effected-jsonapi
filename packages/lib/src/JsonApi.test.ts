@@ -43,7 +43,7 @@ describe("JsonApiQueryInclude", () => {
         assert.deepStrictEqual(decode(include, input), expected);
     });
 
-    it.each(["Posts", "author", "posts.author.posts", "posts.", ...malformed("posts")])("rejects %j", (input) => {
+    it.each(["Posts", "author", "posts.author.posts", "posts.", "posts,posts", ...malformed("posts")])("rejects %j", (input) => {
         assert.isUndefined(decode(include, input));
     });
 
@@ -60,7 +60,7 @@ describe("JsonApiQuerySort", () => {
         assert.deepStrictEqual(decode(sort, input), expected);
     });
 
-    it.each(["Name", "posts", "-", "--name", "+name", ...malformed("name")])("rejects %j", (input) => {
+    it.each(["Name", "posts", "-", "--name", "+name", "name,name", "-name,name", ...malformed("name")])("rejects %j", (input) => {
         assert.isUndefined(decode(sort, input));
     });
 
@@ -85,7 +85,7 @@ describe("JsonApiQueryFields", () => {
         assert.deepStrictEqual(decode(fields, input), expected);
     });
 
-    it.each([{ user: "title" }, { post: "name" }, ...malformed("name").map((user) => ({ user }))])("rejects %j", (input) => {
+    it.each([{ user: "title" }, { post: "name" }, { user: "name,name" }, ...malformed("name").map((user) => ({ user }))])("rejects %j", (input) => {
         assert.isUndefined(decode(fields, input));
     });
 

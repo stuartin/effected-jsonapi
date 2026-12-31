@@ -273,8 +273,3 @@ Every model with a `TypeId` gets one guard test in its module: true for a value 
 4. `coverage.test.ts`. It fails at first and lists every missing pair: that list is the backlog.
 5. The remaining conformance files, one spec chapter at a time.
 6. Module and type tests (done): `src/<Module>.test.ts` for every module but `Middleware`, whose behaviour is all in the conformance suite; and `.test-d.ts` for `Serializer`, `Registry`, `Relationship` and `QueryParameters`.
-
-## Open questions
-
-- **Several errors in one response.** A handler can't send several errors: each `Errors` class encodes to a one-error document, and `JsonApiErrorDocument` isn't public. So the handler side of `JsonApiBehaviour.MultipleErrorsStatus` can't happen, and `errors/processing.test.ts` only tests the request-decoding side. Either add a way to send several errors (a public error document, or a helper that combines error instances) and test it, or reword the `MultipleErrorsStatus` doc to say the library always sends one error.
-- **Duplicate values in `include`, `sort` and `fields`.** They are accepted as sent, e.g. `include=posts,posts`, and `sort=-name,name`, which sorts one field both ways. The spec doesn't forbid them. Decide whether the codecs should reject them (a 400, like other invalid values) or drop the repeats, then pin it in `src/JsonApi.test.ts`.
