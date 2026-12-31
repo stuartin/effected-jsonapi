@@ -462,10 +462,12 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
 
     /**
      * Builds the `data` and `included` of a document from models of `type`.
-     * Each resource is in `data` once, from its first copy. Related resources
-     * are added to `included` as `query.include` names them, following their
-     * includes from every path that reaches them, each once, from its first
-     * copy. `included` is sent whenever `include` is, even when empty.
+     * Related resources are added to `included` as `query.include` names
+     * them, following their includes from every path that reaches them.
+     * Each resource is sent once, in `data` or `included`: its first copy,
+     * with each relationship it leaves out taken from a later copy, so a
+     * resource that a later copy links to stays identified by linkage.
+     * `included` is sent whenever `include` is, even when empty.
      *
      * See {@link JsonApi.JsonApiBehaviour.FullLinkage},
      * {@link JsonApi.JsonApiBehaviour.UniqueResourceObjects} and
@@ -473,18 +475,28 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
      */
     const toCompoundDocument = (type: string, models: ReadonlyArray<any>, query: QueryParameters.DecodedAny) => {
         const resourceObjectOf = toResourceObject(query.fields);
-        const seen = new Set<string>();
-        const data = models
-            .filter((model) => {
-                const key = identityOf(type, model);
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-            });
-        if (query.include === undefined) return { data: data.map((model) => resourceObjectOf(type, model)) };
+        // Each resource by identity, in the order first reached.
+        const resources = new Map<string, { readonly type: string; model: any }>();
+        // Adds a copy of a resource: the first copy, or the relationships
+        // a later copy has that the first leaves out.
+        const add = (type: string, model: any): void => {
+            const key = identityOf(type, model);
+            const resource = resources.get(key);
+            if (resource === undefined) {
+                resources.set(key, { type, model });
+                return;
+            }
+            const missing = Object.keys(definitions[type]!.relationships)
+                .filter((name) => resource.model[name] === undefined && model[name] !== undefined);
+            if (missing.length > 0) resource.model = { ...resource.model, ...Object.fromEntries(missing.map((name) => [name, model[name]])) };
+        };
+        const resourceObjects = (keys: ReadonlyArray<string>) =>
+            keys.map((key) => resourceObjectOf(resources.get(key)!.type, resources.get(key)!.model));
 
-        // `seen` already holds the resources of `data`, so they aren't included.
-        const included: Array<unknown> = [];
+        for (const model of models) add(type, model);
+        const data = [...resources.keys()];
+        if (query.include === undefined) return { data: resourceObjects(data) };
+
         // The include subtrees already followed from each resource. The tree
         // is finite, so cycles like `user -> friends -> user` end.
         const walked = new Map<string, Set<QueryParameters.IncludeAny>>();
@@ -499,17 +511,14 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
                 const next = tree[name];
                 if (next === undefined) continue;
                 for (const other of toArray(model[name])) {
-                    const otherKey = identityOf(r.target, other);
-                    if (!seen.has(otherKey)) {
-                        seen.add(otherKey);
-                        included.push(resourceObjectOf(r.target, other));
-                    }
+                    add(r.target, other);
                     walk(r.target, other, next);
                 }
             }
         };
-        for (const model of data) walk(type, model, query.include);
-        return { data: data.map((model) => resourceObjectOf(type, model)), included };
+        for (const model of models) walk(type, model, query.include);
+        // `data` holds the first keys, so its resources aren't included.
+        return { data: resourceObjects(data), included: resourceObjects([...resources.keys()].slice(data.length)) };
     };
 
     // The documents of one type.

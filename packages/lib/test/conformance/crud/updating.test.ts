@@ -81,6 +81,24 @@ layer(Fixture.layer)((it) => {
                 Effect.gen(function* () {
                     assertError(yield* updatePost("2", { relationships: { author: {} } }), 400, "/data/relationships/author/data");
                 }));
+
+            it.effect("empties a to-one with data: null, and a to-many with data: []", () =>
+                Effect.gen(function* () {
+                    assert.strictEqual((yield* updatePost("1", { relationships: { editor: { data: null } } })).status, 200);
+                    assert.strictEqual((yield* updateUser("1", { relationships: { friends: { data: [] } } })).status, 200);
+                    assert.isNull((yield* getPost("1")).relationships?.editor?.data);
+                    assert.deepStrictEqual((yield* getUser("1")).relationships?.friends?.data, []);
+                }));
+
+            it.effect("rejects data: null for a required to-one with 400", () =>
+                Effect.gen(function* () {
+                    assertError(yield* updatePost("2", { relationships: { author: { data: null } } }), 400, "/data/relationships/author/data");
+                }));
+
+            it.effect("rejects a to-one sent as an array with 400", () =>
+                Effect.gen(function* () {
+                    assertError(yield* updatePost("2", { relationships: { editor: { data: [] } } }), 400, "/data/relationships/editor/data");
+                }));
         });
     });
 

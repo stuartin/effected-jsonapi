@@ -9,14 +9,8 @@ Spec features the library doesn't implement yet are in [jsonapi-todo.md](jsonapi
 - Encoding outside HttpApi: the serializer returns a document's `Type`, which HttpApi encodes. In another framework (Hono, Express, …) the handler must encode it, e.g. `Schema.encodeSync(registry.resources.user.Document)(document)`, or values like a `Date` attribute or a `NumberFromString` id are sent unencoded. Document this, or add an encoding builder to the serializer.
 - Move the JSON:API media type out of `Resource`, so its schemas don't import `effect/http-api`. Today `Resource` applies `MediaType.asJsonApi` to every document schema. `Middleware.ContentNegotiation` (payload type matching), `layerAcceptJson` and OpenAPI all rely on the request schemas declaring `application/vnd.api+json`. A middleware that only sets the response header would break those, so the payload matching and OpenAPI need reworking too. The other option is an HttpApi adapter that applies `asJsonApi` in the contracts. Deferred from the links / meta refactor.
 - Resource identity uses the decoded id (`${type}:${id}`), so an id that decodes to an object would collide (`[object Object]`). Key on the encoded id if such ids are ever needed.
+- `included` can miss resources when copies of one resource are loaded differently. The serializer follows each include subtree once per resource (its `walked` set), assuming every copy is loaded alike. If a copy without a relationship loaded reaches a subtree first, the resources only a later, loaded copy reaches are never included, though the merged linkage still points at them. Follow each copy instead, or walk the merged model once all copies are added. Add a conformance test in `fetching/includes.test.ts`, under `#fetching-includes` (`JsonApiBehaviour.IncludedResources`), with a fixture model that loads one copy and not the other.
 
-## Tests
+## Notes
 
-Not covered yet. Where each one goes follows [the test guidance](.docs/agents/test-guidance.md).
-
-- `include` through a relationship to the same type (`user -> friends -> user`): a resource that is its own friend doesn't loop, and each resource is in `included` once.
-- Request relationships: a required to-one rejects `data: null` in `DocumentCreate` and `DocumentUpdate`; `DocumentUpdate` accepts `data: null` for an optional to-one and `data: []` for a to-many; a to-one sent as an array is rejected.
-- `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent.
-- A link object without `href` is rejected.
-- A relationship that isn't loaded is left out of the resource object, links and all.
-- Checking a nested model literal in `toDocument` stays fast: it must not be contextually typed while `Q` is inferred (see `Serializer`'s `ModelOf`). Not an assertion: keep it in mind when changing `ModelOf`.
+- Checking a nested model literal in `toDocument` stays fast: it must not be contextually typed while `Q` is inferred (see `Serializer`'s `ModelOf`). Keep it in mind when changing `ModelOf`.

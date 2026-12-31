@@ -273,25 +273,4 @@ Every model with a `TypeId` gets one guard test in its module: true for a value 
 4. `coverage.test.ts`. It fails at first and lists every missing pair: that list is the backlog.
 5. The remaining conformance files, one spec chapter at a time.
 6. Module and type tests (done): `src/<Module>.test.ts` for every module; and `.test-d.ts` for `Serializer`, `Registry`, `Relationship` and `QueryParameters`.
-7. The remaining tests, below.
-
-## Remaining tests
-
-From `TODO.md`'s test list. Each row is placed by `.docs/agents/test-guidance.md`: the first matching row wins.
-
-| Test | Spec rule | Home | Needs |
-| --- | --- | --- | --- |
-| `include` through a relationship to the same type: a resource that is its own friend doesn't loop, and each resource is in `included` once | `#document-compound-documents`, `UniqueResourceObjects` | `document/compound-documents.test.ts` | `user.friends` |
-| A required to-one rejects `data: null` in a create and an update | `#crud-creating`, `#crud-updating` | `crud/creating.test.ts`, `crud/updating.test.ts` | — (`post.author`) |
-| An update accepts `data: null` for an optional to-one and `data: []` for a to-many, and rejects a to-one sent as an array | `#crud-updating-resource-relationships`, `UpdateRelationships` | `crud/updating.test.ts` | `post.editor`, `user.friends` |
-| `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent | `#document-top-level`, `JsonApiDocument` | `document/top-level.test.ts` | `GET /posts/:id/editor` |
-| A relationship that isn't loaded is left out, links and all | `#document-resource-object-relationships`, `RelationshipObjectMembers` | `document/resource-objects.test.ts` | — (the posts in `/posts/1?include=author.posts` have no `author` loaded) |
-| A link object without `href` is rejected | `#document-links`, `JsonApiLink` | `document/top-level.test.ts`, decoding the schema | — |
-
-Order:
-
-1. The module and type tests (done).
-2. The fixture (done): `user.friends` (to-many, to `user`; user 1 is their own friend; replaced by an update) and `post.editor` (optional to-one, only post 1 has one; `GET /posts/:id/editor`).
-3. The conformance tests.
-
-When a row is done, remove it here and from `TODO.md`.
+7. The remaining tests from `TODO.md` (done), which also fixed `included` losing the linkage of a resource reached first through a copy without its relationships loaded.

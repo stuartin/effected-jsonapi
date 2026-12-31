@@ -27,11 +27,13 @@ const linked = (body: Document) =>
         Object.values(resource.relationships ?? {}).flatMap(({ data }) =>
             ([] as Array<{ type: string; id: string }>).concat((data ?? []) as never).map(key))));
 
-// Compound documents that include through both relationships, two levels deep.
+// Compound documents that include through every relationship, two levels deep.
 const compound = [
     ["/users?include=posts.author", user.DocumentCollection],
     ["/posts?include=author.posts", post.DocumentCollection],
     ["/posts/2?include=author.posts", post.Document],
+    // User 1 is their own friend.
+    ["/users/1?include=friends.friends", user.Document],
 ] as const;
 
 layer(Fixture.layer)((it) => {
@@ -69,6 +71,12 @@ layer(Fixture.layer)((it) => {
                     const body = (yield* request("GET", path, { schema })).body as Document;
                     const keys = [...primary(body), ...(body.included ?? [])].map(key);
                     assert.deepStrictEqual(keys, [...new Set(keys)]);
+                }));
+
+            it.effect("leaves the primary data out of included when a relationship leads back to it", () =>
+                Effect.gen(function* () {
+                    const res = yield* request("GET", "/users/1?include=friends.friends", { schema: user.Document });
+                    assert.deepStrictEqual((res.body as Document).included?.map(key), ["user:2", "user:3"]);
                 }));
         });
     });

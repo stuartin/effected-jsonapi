@@ -93,6 +93,16 @@ layer(Fixture.layer)((it) => {
                     assert.deepStrictEqual((yield* getUser("1")).relationships?.followers, { links: { related: "/users/1/followers" } });
                 }));
 
+            it.effect("leaves out a relationship that isn't loaded, links and all", () =>
+                Effect.gen(function* () {
+                    // Post 3 is included through `author.posts`, without its own `author` loaded.
+                    const res = yield* request("GET", "/posts/2?include=author.posts", { schema: post.Document });
+                    const included = (res.body as { readonly included: ReadonlyArray<{ readonly type: string; readonly id: string }> }).included;
+                    const post3 = included.find(({ type, id }) => type === "post" && id === "3");
+                    assert.isDefined(post3);
+                    assert.isFalse("relationships" in post3!);
+                }));
+
             it("rejects a relationship with data: false and neither links nor meta", () => {
                 assert.throws(
                     makeRegistry({ user: { model } }, { user: (r) => ({ followers: r.many("user", { data: false }) }) }),

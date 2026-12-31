@@ -63,6 +63,11 @@ layer(Fixture.layer)((it) => {
                 Effect.gen(function* () {
                     assertError(yield* createPost({ relationships: undefined }), 400, "/data/relationships");
                 }));
+
+            it.effect("rejects data: null for a required to-one with 400 at its pointer", () =>
+                Effect.gen(function* () {
+                    assertError(yield* createPost({ relationships: { author: { data: null } } }), 400, "/data/relationships/author/data");
+                }));
         });
     });
 
