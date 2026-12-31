@@ -155,7 +155,9 @@ export type Serializer<D extends Definition.Definitions> = { readonly [T in keyo
  * @remarks
  * Each entry is required exactly when its contract declares it, and any other
  * is a type error. A type that declares no links and no meta needs no entry.
- * A link function may return `null`, when the link is unavailable.
+ * A link is a path or a link object, e.g. `{ href, title }`; `baseUrl` is
+ * joined to the path or `href`. A link function may return `null`, when the
+ * link is unavailable.
  *
  * @example
  * ```ts
@@ -199,7 +201,7 @@ export type ResourcesOptions<D extends Definition.Definitions> = {
  * @since 0.1.0
  */
 export type ResourceOptions<D extends Definition.Definitions, T extends keyof D & string> =
-    & Member<"document", Member<"links", { readonly [Name in Exclude<Definition.LinkNames<D[T]["document"]>, "self">]: string }>>
+    & Member<"document", Member<"links", { readonly [Name in Exclude<Definition.LinkNames<D[T]["document"]>, "self">]: JsonApi.JsonApiLink["Type"] }>>
     & Member<"resource", ObjectFunctions<D[T]["resource"], ResourceArgs<D, T>>>
     & Member<"relationships", {
         readonly [K in keyof D[T]["relationships"] as IsEmpty<ObjectFunctions<D[T]["relationships"][K]["options"], {}>> extends true ? never : K]:
@@ -277,7 +279,7 @@ export type ToDocumentCollectionOptions<D extends Definition.Definitions, T exte
 
 // The link and meta functions that `O` declares, from `Args`.
 type ObjectFunctions<O, Args> =
-    & Member<"links", { readonly [Name in Definition.LinkNames<O>]: (args: Args) => string | null }>
+    & Member<"links", { readonly [Name in Definition.LinkNames<O>]: (args: Args) => JsonApi.JsonApiLink["Type"] | null }>
     & (Definition.Meta<O> extends infer M extends Definition.MetaSchema ? {
         /** Returns the object's `meta`, as its `meta` schema declares it. */
         readonly meta: (args: Args) => M["Type"];
@@ -291,7 +293,7 @@ interface MemberDocs {
     readonly resource: unknown;
     /** The links and meta of each relationship object, by name. They run only for a relationship that is loaded, or one with `data: false`. */
     readonly relationships: unknown;
-    /** A value for each declared link: its path, or `null` when the link is unavailable. */
+    /** A value for each declared link: its path or a link object with an `href`, or `null` when the link is unavailable. */
     readonly links: unknown;
 }
 
@@ -320,19 +322,19 @@ const Proto = { [TypeId]: TypeId };
 
 // The options of any type, as `make` reads them.
 interface ObjectFunctionsAny {
-    readonly links?: { readonly [name: string]: (args: any) => string | null };
+    readonly links?: { readonly [name: string]: (args: any) => JsonApi.JsonApiLink["Type"] | null };
     readonly meta?: (args: any) => unknown;
 }
 
 interface ResourceOptionsAny {
-    readonly document?: { readonly links?: { readonly [name: string]: string } };
+    readonly document?: { readonly links?: { readonly [name: string]: JsonApi.JsonApiLink["Type"] } };
     readonly resource?: ObjectFunctionsAny;
     readonly relationships?: { readonly [name: string]: ObjectFunctionsAny };
 }
 
 // The `links` and `meta` of a document or object.
 interface Members {
-    readonly links?: { readonly [name: string]: string | null };
+    readonly links?: { readonly [name: string]: JsonApi.JsonApiLink["Type"] | null };
     readonly meta?: unknown;
 }
 
@@ -389,8 +391,12 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
     const implementations = options.resources as { readonly [type: string]: ResourceOptionsAny | undefined };
 
     // `baseUrl` and `path`, with one `/` between them, or `path` alone.
-    const toLink = (path: string | null): string | null =>
-        path === null || baseUrl === undefined ? path : `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+    const toUrl = (path: string): string =>
+        baseUrl === undefined ? path : `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+
+    // A link with `baseUrl` joined to its path, or to a link object's `href`.
+    const toLink = (link: JsonApi.JsonApiLink["Type"] | null): JsonApi.JsonApiLink["Type"] | null =>
+        link === null ? null : typeof link === "string" ? toUrl(link) : { ...link, href: toUrl(link.href) };
 
     // The `links` and `meta` of an object, from the functions of the names
     // and meta its `options` declare.
