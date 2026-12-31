@@ -36,6 +36,10 @@ Only read the `effect-jsonapi` package for inspiration, always implement how the
 
 Before changing Effect code, read the [Effect guidance](.docs/agents/effect-guidance.md) and start API lookups in the version-matched `.references/effect/LLMS.md`.
 
+## Test
+
+Before adding a test, a feature or a jsonapi.org link in `JsonApi`, read the [test guidance](.docs/agents/test-guidance.md).
+
 ## Library structure
 
 Everything in `packages/lib/src` is built from the `Definitions`. Each fact has one owning module; other modules call it rather than re-derive it. Before adding a helper, type or schema, read the owning module's exports: it may already exist.
