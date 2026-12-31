@@ -477,7 +477,7 @@ export const JsonApiResourceObject = <
  *   `{}`, with any attribute defaults applied. Likewise `relationships`.
  * - The client MAY send an `id`; the server uses it or rejects it with
  *   `403 Forbidden`: see {@link JsonApiBehaviour.UnsupportedClientId}.
- * - It MAY carry `meta`, but not `links`, which only a server sends.
+ * - It MAY carry `meta`.
  *
  * See {@link https://jsonapi.org/format/#crud-creating | JSON:API: Creating Resources}
  * and {@link https://jsonapi.org/format/#crud-creating-client-ids | JSON:API: Client-Generated IDs}.

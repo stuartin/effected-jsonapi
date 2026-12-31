@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
 import * as Middleware from "effected-jsonapi/Middleware";
@@ -25,6 +26,23 @@ export class UsersGroup extends HttpApiGroup.make("users")
             query: user.QueryParameters,
             payload: user.DocumentCreate,
             success: user.Document.pipe(HttpApiSchema.status(201)),
+            error: [Errors.Forbidden],
+        }),
+    )
+    .add(
+        HttpApiEndpoint.patch("update", "/:id", {
+            params: { id: user.Id },
+            query: user.QueryParameters,
+            payload: user.DocumentUpdate,
+            success: user.Document,
+            error: [Errors.NotFound, Errors.Forbidden, Errors.Conflict],
+        }),
+    )
+    .add(
+        HttpApiEndpoint.delete("delete", "/:id", {
+            params: { id: user.Id },
+            success: HttpApiSchema.NoContent,
+            error: [Errors.NotFound],
         }),
     )
     .add(
@@ -61,6 +79,32 @@ export class PostsGroup extends HttpApiGroup.make("posts")
         }),
     )
     .add(
+        HttpApiEndpoint.post("create", "/", {
+            query: post.QueryParameters,
+            payload: post.DocumentCreate,
+            // See `JsonApiBehaviour.CreatedLocation`.
+            success: HttpApiSchema.WithHeaders(post.Document.pipe(HttpApiSchema.status(201)), { location: Schema.String }),
+            error: [Errors.NotFound, Errors.Conflict],
+        }),
+    )
+    .add(
+        HttpApiEndpoint.patch("update", "/:id", {
+            params: { id: post.Id },
+            query: post.QueryParameters,
+            payload: post.DocumentUpdate,
+            success: post.Document,
+            error: [Errors.NotFound, Errors.Conflict],
+        }),
+    )
+    .add(
+        // Deletes are queued, so a delete is accepted, not yet done. See `JsonApiBehaviour.Accepted`.
+        HttpApiEndpoint.delete("delete", "/:id", {
+            params: { id: post.Id },
+            success: HttpApiSchema.Accepted,
+            error: [Errors.NotFound],
+        }),
+    )
+    .add(
         HttpApiEndpoint.get("author", "/:id/author", {
             params: { id: post.Id },
             query: user.QueryParameters,
@@ -74,4 +118,14 @@ export class Api extends HttpApi.make("fixture")
     .add(UsersGroup)
     .add(PostsGroup)
     .middleware(Middleware.ErrorDocument)
+    .middleware(Middleware.ContentNegotiation) { }
+
+/**
+ * `Api` without `Middleware.ErrorDocument`, for the rules it makes opt-in,
+ * e.g. `JsonApiBehaviour.CreateConflict`. It shares `Api`'s id, so the same
+ * handlers serve it.
+ */
+export class ApiWithoutErrorDocument extends HttpApi.make("fixture")
+    .add(UsersGroup)
+    .add(PostsGroup)
     .middleware(Middleware.ContentNegotiation) { }

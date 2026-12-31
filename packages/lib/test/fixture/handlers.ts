@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import { HttpApiBuilder } from "effect/http-api";
+import { HttpApiBuilder, HttpApiSchema } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
 import { Api } from "./api";
 import { byCursor, byNumber, data, loadPost, loadUser, postMatches, sortBy, userMatches } from "./data";
@@ -13,7 +13,19 @@ const findUser = (id: string) =>
 const findPost = (id: string) =>
     Effect.fromNullishOr(data.posts.find((post) => post.id === id)).pipe(Effect.mapError(() => notFound("Post", id)));
 
-const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
+// See `JsonApiBehaviour.UpdateConflict`.
+const checkId = (id: string, expected: string) =>
+    id === expected
+        ? Effect.void
+        : Effect.fail(new Errors.Conflict({ detail: `The id "${id}" isn't this resource's, "${expected}".`, source: { pointer: "/data/id" } }));
+
+// The author a request names, which must exist. See `JsonApiBehaviour.RelatedResourceNotFound`.
+const findAuthor = (id: string) =>
+    data.users.some((user) => user.id === id)
+        ? Effect.succeed(id)
+        : Effect.fail(new Errors.NotFound({ detail: `User "${id}" was not found.`, source: { pointer: "/data/relationships/author/data" } }));
+
+const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (handlers) =>
     Effect.succeed(
         handlers
             .handle("get", ({ params, query, request }) =>
@@ -27,10 +39,36 @@ const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
                     });
                 }))
             .handle("create", ({ payload, query, request }) =>
-                Effect.sync(() => {
-                    const user = { id: String(data.users.length + 1), ...payload.data.attributes };
+                Effect.gen(function* () {
+                    // See `JsonApiBehaviour.UnsupportedClientId`.
+                    if (payload.data.id !== undefined) {
+                        return yield* new Errors.Forbidden({ detail: "Users don't take a client-generated id.", source: { pointer: "/data/id" } });
+                    }
+                    const user = { id: crypto.randomUUID(), ...payload.data.attributes };
                     data.users.push(user);
                     return serializer.user.toDocument(loadUser(user), query, { url: request.url });
+                }))
+            .handle("update", ({ params, payload, query, request }) =>
+                Effect.gen(function* () {
+                    const current = yield* findUser(params.id);
+                    const { id, attributes, relationships } = payload.data;
+                    yield* checkId(id, params.id);
+                    // See `JsonApiBehaviour.UnsupportedRequest`.
+                    if (relationships?.posts !== undefined) {
+                        return yield* new Errors.Forbidden({ detail: "A user's posts can't be replaced.", source: { pointer: "/data/relationships/posts" } });
+                    }
+                    // See `JsonApiBehaviour.ConstraintConflict`.
+                    if (attributes?.email !== undefined && data.users.some((user) => user.email === attributes.email && user.id !== params.id)) {
+                        return yield* new Errors.Conflict({ detail: "The email is taken.", source: { pointer: "/data/attributes/email" } });
+                    }
+                    // Missing attributes keep their values. See `JsonApiBehaviour.PartialUpdate`.
+                    const user = { ...current, ...attributes };
+                    data.users[data.users.indexOf(current)] = user;
+                    return serializer.user.toDocument(loadUser(user), query, { url: request.url });
+                }))
+            .handle("delete", ({ params }) =>
+                Effect.map(findUser(params.id), (user) => {
+                    data.users.splice(data.users.indexOf(user), 1);
                 }))
             .handle("posts", ({ params, query, request }) =>
                 Effect.map(findUser(params.id), (user) => {
@@ -44,7 +82,7 @@ const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
                     serializer.user.toDocumentCollection([], query, { url: request.url, pagination: { total: 0 } }))),
     ));
 
-const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
+const postsHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "posts", (handlers) =>
     Effect.succeed(
         handlers
             .handle("get", ({ params, query, request }) =>
@@ -55,9 +93,39 @@ const PostsHandlers = HttpApiBuilder.group(Api, "posts", (handlers) =>
                     const { rows, next, prev } = byCursor(posts, query.page);
                     return serializer.post.toDocumentCollection(rows.map(loadPost), query, { url: request.url, pagination: { next, prev } });
                 }))
+            .handle("create", ({ payload, query, request }) =>
+                Effect.gen(function* () {
+                    const { id, attributes, relationships } = payload.data;
+                    // See `JsonApiBehaviour.ClientIdConflict`.
+                    if (id !== undefined && data.posts.some((post) => post.id === id)) {
+                        return yield* new Errors.Conflict({ detail: `Post "${id}" already exists.`, source: { pointer: "/data/id" } });
+                    }
+                    const authorId = yield* findAuthor(relationships.author.data.id);
+                    const post = { id: id ?? crypto.randomUUID(), ...attributes, authorId };
+                    data.posts.push(post);
+                    const body = serializer.post.toDocument(loadPost(post), query, { url: request.url });
+                    // `Location` is the new resource's `self` link. See `JsonApiBehaviour.CreatedLocation`.
+                    return HttpApiSchema.withHeaders({ body, headers: { location: `/posts/${post.id}` } });
+                }))
+            .handle("update", ({ params, payload, query, request }) =>
+                Effect.gen(function* () {
+                    const current = yield* findPost(params.id);
+                    const { id, attributes, relationships } = payload.data;
+                    yield* checkId(id, params.id);
+                    // Checked before anything changes. See `JsonApiBehaviour.AtomicRequests`.
+                    const authorId = relationships?.author === undefined ? current.authorId : yield* findAuthor(relationships.author.data.id);
+                    const post = { ...current, ...attributes, authorId };
+                    data.posts[data.posts.indexOf(current)] = post;
+                    return serializer.post.toDocument(loadPost(post), query, { url: request.url });
+                }))
+            .handle("delete", ({ params }) => Effect.asVoid(findPost(params.id)))
             .handle("author", ({ params, query, request }) =>
                 Effect.flatMap(findPost(params.id), (post) =>
                     Effect.map(findUser(post.authorId), (user) => serializer.user.toDocument(loadUser(user), query, { url: request.url })))),
     ));
 
-export const HandlersLayer = Layer.mergeAll(UsersHandlers, PostsHandlers);
+/**
+ * The handlers of `api`: `Api`, or a variant with the same groups. Routes are
+ * built from `api`, so they run its middleware.
+ */
+export const makeHandlers = (api: typeof Api) => Layer.mergeAll(usersHandlers(api), postsHandlers(api));
