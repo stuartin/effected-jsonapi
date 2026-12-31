@@ -3,7 +3,7 @@
  *
  * @since 0.1.0
  */
-import { Cause, Effect, ErrorReporter, Layer, SchemaIssue } from "effect";
+import { Cause, Effect, ErrorReporter, Layer, Predicate, SchemaIssue } from "effect";
 import { Headers, HttpMethod, HttpRouter, HttpServerRequest, HttpServerRespondable } from "effect/http";
 import { HttpApiMiddleware, type HttpApiEndpoint, type HttpApiError } from "effect/http-api";
 import * as Errors from "./Errors";
@@ -20,9 +20,9 @@ import * as MediaType from "./MediaType";
  * RFC 9457 problems. Provide it with {@link layerErrorDocument}.
  *
  * @remarks
- * It declares {@link Errors.BadRequest} at 400 and
- * {@link Errors.InternalServerError} at 500, so the OpenAPI document knows
- * both responses.
+ * It declares {@link Errors.BadRequest} at 400, {@link Errors.Conflict} at 409
+ * and {@link Errors.InternalServerError} at 500, so the OpenAPI document knows
+ * these responses.
  *
  * See {@link JsonApi.JsonApiErrorDocument}.
  *
@@ -41,7 +41,7 @@ import * as MediaType from "./MediaType";
  * @since 0.1.0
  */
 export class ErrorDocument extends HttpApiMiddleware.Service<ErrorDocument>()("~jsonapi/Middleware/ErrorDocument", {
-    error: [Errors.BadRequest, Errors.InternalServerError],
+    error: [Errors.BadRequest, Errors.Conflict, Errors.InternalServerError],
 }) { }
 
 /**
@@ -121,6 +121,21 @@ const sides: {
     ResponseHeaders: { side: "response" },
 };
 
+// Whether a body failed at `/data/type` because it names another resource
+// type: a string, so well-formed, but not the endpoint's. See
+// `JsonApi.JsonApiBehaviour.CreateConflict` and `UpdateConflict`.
+const isTypeConflict = (path: ReadonlyArray<PropertyKey>) =>
+    path.length === 2 && path[0] === "data" && path[1] === "type"
+        ? HttpServerRequest.HttpServerRequest.pipe(
+            Effect.flatMap((request) => request.json),
+            Effect.map((body) =>
+                Predicate.hasProperty(body, "data")
+                && Predicate.hasProperty(body.data, "type")
+                && Predicate.isString(body.data.type)),
+            Effect.orElseSucceed(() => false),
+        )
+        : Effect.succeed(false);
+
 /**
  * Provides the {@link ErrorDocument} middleware: request decoding failures
  * become `400` {@link Errors.BadRequest}, response encoding failures `500`
@@ -130,6 +145,10 @@ const sides: {
  * - A `400`'s `source` points at the first invalid value: `parameter`,
  *   `pointer` or `header`. Only the first problem is reported: see
  *   {@link JsonApi.JsonApiBehaviour.MultipleErrors}.
+ * - A body whose `data.type` is another resource type gets `409`
+ *   {@link Errors.Conflict} instead, with `source.pointer` `/data/type`: see
+ *   {@link JsonApi.JsonApiBehaviour.CreateConflict} and
+ *   {@link JsonApi.JsonApiBehaviour.UpdateConflict}.
  * - A `500` has no detail, and the failure is sent to the error reporters.
  *
  * @category layers
@@ -155,10 +174,14 @@ export const layerErrorDocument = (options?: {
         const issue = formatIssues(error.cause.issue).issues[0];
         const path = (issue?.path ?? []).map((segment) => (typeof segment === "object" ? segment.key : segment));
         const source = failure.toSource(path);
-        return Effect.fail(new Errors.BadRequest({
+        const fields = {
             ...(includeDetails && issue !== undefined ? { detail: issue.message } : {}),
             ...(source === undefined ? {} : { source }),
-        }));
+        };
+        return Effect.flatMap(
+            error.kind === "Payload" ? isTypeConflict(path) : Effect.succeed(false),
+            (conflict) => Effect.fail(conflict ? new Errors.Conflict(fields) : new Errors.BadRequest(fields)),
+        );
     });
 };
 

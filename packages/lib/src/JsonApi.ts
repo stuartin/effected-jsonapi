@@ -1307,7 +1307,7 @@ export declare namespace JsonApiBehaviour {
      * Left to the handler: the request schema accepts an `id`, and the handler
      * responds with `Errors.Forbidden` if it doesn't support one.
      *
-     * See {@link https://jsonapi.org/format/#crud-creating-responses-403 | JSON:API: 403 Forbidden}.
+     * See {@link https://jsonapi.org/format/#crud-creating-client-ids | JSON:API: Client-Generated IDs}.
      *
      * @since 0.1.0
      */
@@ -1326,8 +1326,8 @@ export declare namespace JsonApiBehaviour {
     /**
      * A create request whose `type` isn't the endpoint's gets `409 Conflict`.
      *
-     * Not enforced yet: the request schema only accepts the resource's own
-     * `type`, so any other fails to decode with `400 Bad Request`.
+     * Opt-in, with the `ErrorDocument` middleware. Without it, any other
+     * `type` fails to decode with `400 Bad Request`.
      *
      * See {@link https://jsonapi.org/format/#crud-creating-responses-409 | JSON:API: 409 Conflict}.
      *
@@ -1338,8 +1338,9 @@ export declare namespace JsonApiBehaviour {
      * An update request whose `type` or `id` doesn't match the endpoint's gets
      * `409 Conflict`.
      *
-     * Not enforced yet for `type`: any other fails to decode with
-     * `400 Bad Request`. Comparing `id` is left to the handler, with `Errors.Conflict`.
+     * Opt-in for `type`, with the `ErrorDocument` middleware; without it, any
+     * other `type` fails to decode with `400 Bad Request`. Comparing `id` is
+     * left to the handler, with `Errors.Conflict`.
      *
      * See {@link https://jsonapi.org/format/#crud-updating-responses-409 | JSON:API: 409 Conflict}.
      *

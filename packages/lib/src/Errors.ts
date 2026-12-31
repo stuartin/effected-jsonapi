@@ -234,10 +234,11 @@ export class NotAcceptable extends TaggedJsonApiError<NotAcceptable>()("NotAccep
 
 /**
  * 409: the request conflicts with the server's state, e.g. a create request
- * with a client-generated `id` that already exists, or an update request whose
- * `id` does not match the endpoint's. Set `detail` and `source` to say why.
+ * with a client-generated `id` that already exists, or a request whose `type`
+ * or `id` does not match the endpoint's. Set `detail` and `source` to say why.
  *
- * See {@link JsonApi.JsonApiBehaviour.ClientIdConflict} and
+ * See {@link JsonApi.JsonApiBehaviour.ClientIdConflict},
+ * {@link JsonApi.JsonApiBehaviour.CreateConflict} and
  * {@link JsonApi.JsonApiBehaviour.UpdateConflict}.
  *
  * @category errors
