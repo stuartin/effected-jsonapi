@@ -4,7 +4,7 @@ Read this before adding a test, a feature, or a jsonapi.org link in `JsonApi`. T
 
 ## Each fact has one home
 
-Test a fact in exactly one place:
+Test a fact in exactly one place: the first row that matches it.
 
 | The fact                                                          | Its home                                        |
 | ----------------------------------------------------------------- | ----------------------------------------------- |
@@ -28,7 +28,7 @@ Group the tests by the spec:
 - `describe("#<anchor>")`: one block per jsonapi.org anchor.
 - Nested `describe("<Symbol>")`: one block per `JsonApi` symbol that links to that anchor. Put `/** {@link JsonApi.<Symbol>} */` above it, with `import type * as JsonApi` from `src/JsonApi`.
 
-A symbol linked to several anchors gets a block under each one, testing what that anchor's section requires.
+A symbol linked to several anchors gets a block under each one, testing what that anchor's section requires. A rule enforced at build time, such as `MemberNames`, is still conformance: assert that `Registry.make` throws.
 
 How a `JsonApiBehaviour` doc says the rule is enforced decides its test:
 

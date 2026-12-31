@@ -68,9 +68,14 @@
   "scripts": {
     "build": "rm -rf dist && bun build ./src/Errors.ts ./src/Middleware.ts ./src/Pagination.ts ./src/QueryParameters.ts ./src/Registry.ts ./src/Serializer.ts --root src --outdir dist --chunk-naming \"chunks/[name]-[hash].[ext]\" --target node --format esm --splitting --packages external --sourcemap=linked --dts && rm -f dist/**/*.aot.ts",
     "check": "bun check",
-    "test": "bun test"
+    "test": "vitest run"
   },
   "peerDependencies": {
     "effect": "^4.2.2"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.2",
+    "effect": "^4.2.2",
+    "vitest": "^5"
   }
 }
