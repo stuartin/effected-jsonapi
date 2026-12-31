@@ -497,7 +497,7 @@ export const JsonApiCreateResourceObject = <
 
 /**
  * The resource object of an update request (`PATCH`). Missing attributes and
- * relationships keep their current values.
+ * relationships keep their current values: see {@link JsonApiBehaviour.PartialUpdate}.
  *
  * @remarks
  * It MAY carry `meta`, but not `links`, which only a server sends. See
@@ -1408,6 +1408,143 @@ export declare namespace JsonApiBehaviour {
      */
     export type UpdateConflict = "MUST";
     /**
+     * An update that breaks another server-enforced constraint, e.g. a unique
+     * attribute, MAY get `409 Conflict`.
+     *
+     * Left to the handler, with `Errors.Conflict`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-409 | JSON:API: 409 Conflict}.
+     *
+     * @since 0.1.0
+     */
+    export type ConstraintConflict = "MAY";
+    /**
+     * A create, update or delete request succeeds completely or fails
+     * completely: no partial changes.
+     *
+     * Left to the handler, e.g. with a database transaction.
+     *
+     * See {@link https://jsonapi.org/format/#crud | JSON:API: Creating, Updating and Deleting Resources}.
+     *
+     * @since 0.1.0
+     */
+    export type AtomicRequests = "MUST";
+    /**
+     * An update leaves the attributes and relationships it doesn't send
+     * unchanged: a missing member is never read as `null` or empty.
+     *
+     * The request schema makes each member optional and leaves out the missing
+     * ones when decoding; keeping their values is left to the handler.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-resource-attributes | JSON:API: Updating a Resource's Attributes}.
+     *
+     * @since 0.1.0
+     */
+    export type PartialUpdate = "MUST";
+    /**
+     * A create that succeeds gets `201 Created` with the resource as `data`
+     * when the server changed it, e.g. assigned its `id`; otherwise `201` with
+     * a document, or `204 No Content`.
+     *
+     * Left to the handler: the endpoint declares its success status, and the
+     * `Serializer` builds the document.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses | JSON:API: Creating Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type CreateResponses = "MUST";
+    /**
+     * A `201 Created` response SHOULD have a `Location` header naming the new
+     * resource; when it does, the resource's `links.self` MUST equal it.
+     *
+     * Left to the handler.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-201 | JSON:API: 201 Created}.
+     *
+     * @since 0.1.0
+     */
+    export type CreatedLocation = "SHOULD";
+    /**
+     * An update that succeeds gets `200 OK` with the resource as `data` when
+     * the server changed more than the request asked, e.g. `updatedAt`;
+     * otherwise `200` with a document, or `204 No Content`.
+     *
+     * Left to the handler: the endpoint declares its success status, and the
+     * `Serializer` builds the document.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses | JSON:API: Updating Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type UpdateResponses = "MUST";
+    /**
+     * A delete that succeeds gets `204 No Content`, or `200 OK` with a
+     * document of top-level `meta` only.
+     *
+     * Left to the handler: the endpoint declares its success status.
+     *
+     * See {@link https://jsonapi.org/format/#crud-deleting-responses | JSON:API: Deleting Resources: Responses}.
+     *
+     * @since 0.1.0
+     */
+    export type DeleteResponses = "MUST";
+    /**
+     * A create, update or delete that is accepted but not yet processed gets
+     * `202 Accepted`.
+     *
+     * Left to the handler: the endpoint declares a `202` response.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-202 | JSON:API: 202 Accepted}.
+     *
+     * @since 0.1.0
+     */
+    export type Accepted = "MUST";
+    /**
+     * An unsupported update gets `403 Forbidden`, including replacing a whole
+     * to-many relationship when the server doesn't allow it. An unsupported
+     * create MAY get `403` too.
+     *
+     * Left to the handler, with `Errors.Forbidden`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-403 | JSON:API: 403 Forbidden}.
+     *
+     * @since 0.1.0
+     */
+    export type UnsupportedRequest = "MUST";
+    /**
+     * A create or update that references a related resource that doesn't
+     * exist gets `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound` and a `source.pointer` to
+     * the identifier.
+     *
+     * See {@link https://jsonapi.org/format/#crud-creating-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type RelatedResourceNotFound = "MUST";
+    /**
+     * Updating a resource that doesn't exist gets `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-updating-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type UpdateNotFound = "MUST";
+    /**
+     * Deleting a resource that doesn't exist SHOULD get `404 Not Found`.
+     *
+     * Left to the handler, with `Errors.NotFound`.
+     *
+     * See {@link https://jsonapi.org/format/#crud-deleting-responses-404 | JSON:API: 404 Not Found}.
+     *
+     * @since 0.1.0
+     */
+    export type DeleteNotFound = "SHOULD";
+    /**
      * A server MAY stop at the first problem or report several.
      *
      * Request decoding failures report the first problem only.
@@ -1417,4 +1554,16 @@ export declare namespace JsonApiBehaviour {
      * @since 0.1.0
      */
     export type MultipleErrors = "MAY";
+    /**
+     * A response with several errors SHOULD use the most generally applicable
+     * status, e.g. `400` for several `4xx` errors.
+     *
+     * Not applicable to request decoding, which reports one error; left to
+     * the handler when it reports several.
+     *
+     * See {@link https://jsonapi.org/format/#errors-processing | JSON:API: Processing Errors}.
+     *
+     * @since 0.1.0
+     */
+    export type MultipleErrorsStatus = "SHOULD";
 }

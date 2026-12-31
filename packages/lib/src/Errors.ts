@@ -195,7 +195,8 @@ export class Unauthorized extends TaggedJsonApiError<Unauthorized>()("Unauthoriz
  * 403: the request is understood but not allowed, e.g. a create request with
  * a client-generated `id` when the server doesn't support one.
  *
- * See {@link JsonApi.JsonApiBehaviour.UnsupportedClientId}.
+ * See {@link JsonApi.JsonApiBehaviour.UnsupportedClientId} and
+ * {@link JsonApi.JsonApiBehaviour.UnsupportedRequest}.
  *
  * @category errors
  * @since 0.1.0
@@ -206,9 +207,13 @@ export class Forbidden extends TaggedJsonApiError<Forbidden>()("Forbidden", {
 }) { }
 
 /**
- * 404: the resource does not exist.
+ * 404: the resource, or a related resource a request references, does not
+ * exist.
  *
- * See {@link JsonApi.JsonApiBehaviour.ResourceNotFound}.
+ * See {@link JsonApi.JsonApiBehaviour.ResourceNotFound},
+ * {@link JsonApi.JsonApiBehaviour.UpdateNotFound},
+ * {@link JsonApi.JsonApiBehaviour.DeleteNotFound} and
+ * {@link JsonApi.JsonApiBehaviour.RelatedResourceNotFound}.
  *
  * @category errors
  * @since 0.1.0
@@ -238,8 +243,9 @@ export class NotAcceptable extends TaggedJsonApiError<NotAcceptable>()("NotAccep
  * or `id` does not match the endpoint's. Set `detail` and `source` to say why.
  *
  * See {@link JsonApi.JsonApiBehaviour.ClientIdConflict},
- * {@link JsonApi.JsonApiBehaviour.CreateConflict} and
- * {@link JsonApi.JsonApiBehaviour.UpdateConflict}.
+ * {@link JsonApi.JsonApiBehaviour.CreateConflict},
+ * {@link JsonApi.JsonApiBehaviour.UpdateConflict} and
+ * {@link JsonApi.JsonApiBehaviour.ConstraintConflict}.
  *
  * @category errors
  * @since 0.1.0
