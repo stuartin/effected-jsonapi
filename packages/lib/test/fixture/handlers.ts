@@ -42,7 +42,12 @@ const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (h
                 Effect.gen(function* () {
                     // See `JsonApiBehaviour.UnsupportedClientId`.
                     if (payload.data.id !== undefined) {
-                        return yield* new Errors.Forbidden({ detail: "Users don't take a client-generated id.", source: { pointer: "/data/id" } });
+                        return yield* new Errors.Forbidden({
+                            code: "client-id-unsupported",
+                            detail: "Users don't take a client-generated id.",
+                            source: { pointer: "/data/id" },
+                            links: { about: "/docs/errors/client-id-unsupported" },
+                        });
                     }
                     const user = { id: crypto.randomUUID(), ...payload.data.attributes };
                     data.users.push(user);
