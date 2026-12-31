@@ -1,5 +1,12 @@
 # effected-jsonapi
 
+## 0.0.4
+
+### Patch Changes
+
+- 5c84780: - add conformance and module tests
+  - add jsonapi document
+
 ## 0.0.3
 
 ### Patch Changes
