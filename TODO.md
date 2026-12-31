@@ -1,35 +1,30 @@
 # TODO
 
+Spec features the library doesn't implement yet are in [jsonapi-todo.md](jsonapi-todo.md).
+
 ## Features
 
 - A reverse of `toDocument` for requests, e.g. `fromDocumentUpdate(payload)`, that turns a create / update document into a partial model (`{ title?, authorId?: string | null, … }`). It would handle the three cases for each relationship in one place: not sent (unchanged), `data: null` (removed) and an identifier (set), so handlers don't repeat that check.
 - Relationship links without `data`: a relationship that isn't loaded is left out, links included, so `data` stays required. Sending `links` without `data` would need a response relationship schema with `data` optional (at least one of `links`, `data`, `meta`), separate from the request one.
 - Encoding outside HttpApi: the serializer returns a document's `Type`, which HttpApi encodes. In another framework (Hono, Express, …) the handler must encode it, e.g. `Schema.encodeSync(registry.resources.user.Document)(document)`, or values like a `Date` attribute or a `NumberFromString` id are sent unencoded. Document this, or add an encoding builder to the serializer.
-- Out of scope for now (YAGNI): pagination of to-many relationships, meta on resource identifiers, meta-only documents, relationship documents (and so a top-level `related` link), typed request `meta`.
 - Move the JSON:API media type out of `Resource`, so its schemas don't import `effect/http-api`. Today `Resource` applies `MediaType.asJsonApi` to every document schema. `Middleware.ContentNegotiation` (payload type matching), `layerAcceptJson` and OpenAPI all rely on the request schemas declaring `application/vnd.api+json`. A middleware that only sets the response header would break those, so the payload matching and OpenAPI need reworking too. The other option is an HttpApi adapter that applies `asJsonApi` in the contracts. Deferred from the links / meta refactor.
 - Resource identity uses the decoded id (`${type}:${id}`), so an id that decodes to an object would collide (`[object Object]`). Key on the encoded id if such ids are ever needed.
-- A top-level `jsonapi` member (`{ version: "1.1" }`), once `ext` / `profile` are supported.
 
 ## Tests
 
-- `toCompoundDocument` follows includes from every path: with `user -> friends -> user`, `u1.friends = [u2, u3]`, `u2.friends = [u3]` and `u3.friends = [u4]`, `include=friends.friends` from u1 includes u2, u3 and u4, each once. Also check that a resource that is its own friend doesn't loop, that `included` is `[]` when `include` is sent but nothing matches, and that `included` is absent without `include`.
-- Required to-one (`r.one(target, { required: true })`): `DocumentCreate` rejects a missing `relationships`, a missing relationship and `data: null`; `DocumentUpdate` accepts it left out but rejects `data: null`; its response linkage is never `null`. Types: `required` on `r.many` is a type error, and the serializer's model and `related` are never `null` for it.
-- Request relationships: `DocumentCreate` accepts no `relationships`, a to-one `data: null` and a to-many array; `DocumentUpdate` accepts `data: null` and `data: []`; a to-one sent as an array is rejected.
-- `Middleware.ErrorDocument`: a bad query parameter gives a 400 with `source.parameter` (e.g. `sort`, `page[size]`), a bad body gives `source.pointer` (e.g. `/data/attributes/title`), `detail` only with `includeDetails: true`, and a response encoding failure gives a 500.
-- Request media types: a `DocumentCreate` payload accepts only `application/vnd.api+json`; with `Middleware.layerAcceptJson` it also accepts `application/json` (any case, with parameters) while OpenAPI still lists one request type and no duplicate components; any other type gets 415; responses are always `application/vnd.api+json`.
-- Error `links` / `meta` round-trip through an error class, and a link object without `href` is rejected. `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent.
-- Decoded `filter`: `filter[author.name]=Ada&filter[title]=T` decodes to `{ author: { name: "Ada" }, title: "T" }` and encodes back to the flat keys; an unknown path is a 400 with `source.parameter` as the flat key; OpenAPI still lists the flat `filter[...]` keys.
-- Decoded `page`: a request without `page[...]` decodes `page` to the strategy's `defaultPage`; with only `page[size]`, `number` defaults to 1; OpenAPI still lists each `page[...]` member as optional.
-- `toPagination`: `PageNumberStrategy(...).toPagination(page, { total })` gives the `page` members of `first` / `last` / `next` / `prev` and `meta.page` (`next: null` on the last page, `prev: null` on the first, `last` from `total`, at least page 1 when `total` is 0). `CursorStrategy(...).toPagination` gives `last: null`, and `first` without a cursor.
-- `JsonApiLinks(names)`: each name is required and accepts `null`; another name is rejected.
-- A declared link or meta is in the OpenAPI schema; one that isn't declared is not.
-- `Definition.validate` rejects a `document.meta` with `page` when paginated.
-- Serializer: joins `baseUrl` with a base path (`/v1`), and without `baseUrl`; a `null` link stays `null`; top-level `self` keeps the query; pagination links replace only the `page[...]` members; `meta.page` can't be overwritten by the handler's `meta`; a relationship that isn't loaded is left out, links and all; an included resource that appears in two paths is in `included` once, from its first copy; the result decodes as `Document` / `DocumentCollection`.
-- `QueryParameters.hasInclude`: `true` for `"author"` and `"author.posts"` when both are sent; `false` for `"author.posts"` when only `author` is sent, and when `include` isn't sent.
+Not covered yet. Where each one goes follows [the test guidance](.docs/agents/test-guidance.md).
+
+- `include` through a relationship to the same type (`user -> friends -> user`): a resource that is its own friend doesn't loop, and each resource is in `included` once.
+- Request relationships: a required to-one rejects `data: null` in `DocumentCreate` and `DocumentUpdate`; `DocumentUpdate` accepts `data: null` for an optional to-one and `data: []` for a to-many; a to-one sent as an array is rejected.
+- The serializer's model and `related` are never `null` for a required to-one (types).
+- `Middleware.ErrorDocument`: a response that fails to encode gives a 500.
+- `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent.
+- A link object without `href` is rejected.
+- OpenAPI: a declared link or meta is in the schema, one that isn't declared is not; `filter[...]` and `page[...]` are listed as flat, optional keys.
+- Serializer `baseUrl`: joined with a base path (`/v1`), and links stay paths without it.
+- A relationship that isn't loaded is left out of the resource object, links and all.
 - Types (as `// @ts-expect-error` cases):
-  - A `related` top-level or resource link, and a `describedby` relationship link, are type errors in `Registry.make` / `r.one`.
-  - In `Serializer.make`, a declared link or meta that is missing, or one that isn't declared, is a type error. A type that declares nothing takes no entry.
-  - Without `include`, a related identifier is accepted. With the decoded query of `include: { depth: 1 }`, an identifier for a direct relationship is a type error, `undefined` is accepted, and an identifier one level deeper is accepted. With a literal `{ include: { author: {} } }`, `author` must be a full model, and other relationships accept identifiers. An identifier with extra properties (not a fresh literal) is accepted.
+  - With the decoded query of `include: { depth: 1 }`, an identifier for a direct relationship is a type error, `undefined` is accepted, and an identifier one level deeper is accepted. With a literal `{ include: { author: {} } }`, other relationships accept identifiers. An identifier with extra properties (not a fresh literal) is accepted.
   - `hasInclude`: a path that isn't an include path is a type error; inside `hasInclude(query, "author")`, leaving out `author` is a type error and a full model is accepted, and in the `else` branch leaving it out is accepted; inside `"author.posts"`, `author.posts` is required.
   - Recursion at the maximum depth: a cyclic registry (`user <-> post <-> comment`, `user.friends`) with `include: { depth: 4 }`: `IncludePath` accepts a depth-4 path and rejects a depth-5 one; `hasInclude(query, "posts.comments.author.friends")` requires every segment and accepts identifiers beyond the depth; no "excessively deep" errors.
-  - Checking a nested model literal in `toDocument` stays fast: it must not be contextually typed while `Q` is inferred (see `Serializer`'s `ModelOf`).
+- Checking a nested model literal in `toDocument` stays fast: it must not be contextually typed while `Q` is inferred (see `Serializer`'s `ModelOf`). Not an assertion: keep it in mind when changing `ModelOf`.
