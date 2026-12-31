@@ -9,7 +9,8 @@ Test a fact in exactly one place: the first row that matches it.
 | The fact                                                          | Its home                                        |
 | ----------------------------------------------------------------- | ----------------------------------------------- |
 | A `JsonApi` symbol whose JSDoc links to a jsonapi.org anchor      | Conformance, under that anchor                  |
-| Anything observable in a request and response                     | Conformance                                     |
+| Anything the spec requires of a request and response              | Conformance                                     |
+| Library behaviour seen in a response that no spec rule covers     | `src/<Module>.test.ts`, against the fixture     |
 | A build-time failure (`Definition.validate`, `Registry.make`)     | `src/<Module>.test.ts`                          |
 | An input matrix of one function (codec, header parser, paging)    | `src/<Module>.test.ts`                          |
 | A type: narrowing, inference, a rejected option                   | `src/<Module>.test-d.ts`                        |

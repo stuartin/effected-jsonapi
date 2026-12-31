@@ -16,15 +16,7 @@ Not covered yet. Where each one goes follows [the test guidance](.docs/agents/te
 
 - `include` through a relationship to the same type (`user -> friends -> user`): a resource that is its own friend doesn't loop, and each resource is in `included` once.
 - Request relationships: a required to-one rejects `data: null` in `DocumentCreate` and `DocumentUpdate`; `DocumentUpdate` accepts `data: null` for an optional to-one and `data: []` for a to-many; a to-one sent as an array is rejected.
-- The serializer's model and `related` are never `null` for a required to-one (types).
-- `Middleware.ErrorDocument`: a response that fails to encode gives a 500.
 - `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent.
 - A link object without `href` is rejected.
-- OpenAPI: a declared link or meta is in the schema, one that isn't declared is not; `filter[...]` and `page[...]` are listed as flat, optional keys.
-- Serializer `baseUrl`: joined with a base path (`/v1`), and links stay paths without it.
 - A relationship that isn't loaded is left out of the resource object, links and all.
-- Types (as `// @ts-expect-error` cases):
-  - With the decoded query of `include: { depth: 1 }`, an identifier for a direct relationship is a type error, `undefined` is accepted, and an identifier one level deeper is accepted. With a literal `{ include: { author: {} } }`, other relationships accept identifiers. An identifier with extra properties (not a fresh literal) is accepted.
-  - `hasInclude`: a path that isn't an include path is a type error; inside `hasInclude(query, "author")`, leaving out `author` is a type error and a full model is accepted, and in the `else` branch leaving it out is accepted; inside `"author.posts"`, `author.posts` is required.
-  - Recursion at the maximum depth: a cyclic registry (`user <-> post <-> comment`, `user.friends`) with `include: { depth: 4 }`: `IncludePath` accepts a depth-4 path and rejects a depth-5 one; `hasInclude(query, "posts.comments.author.friends")` requires every segment and accepts identifiers beyond the depth; no "excessively deep" errors.
 - Checking a nested model literal in `toDocument` stays fast: it must not be contextually typed while `Q` is inferred (see `Serializer`'s `ModelOf`). Not an assertion: keep it in mind when changing `ModelOf`.

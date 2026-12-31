@@ -248,7 +248,7 @@ Module tests live next to their module as `src/<Module>.test.ts` and `src/<Modul
 | `Serializer`      | `isSerializer`                                                                                                         | See below                                                                                                       |
 | `MediaType`       | Header parsing matrix: parameters, q-values, letter case, `ext` and `profile`                                          | —                                                                                                               |
 | `Errors`          | The factory: status, `code` and `TypeId` of each class                                                                 | —                                                                                                               |
-| `Middleware`      | Nothing: all of it shows up in responses                                                                               | —                                                                                                               |
+| `Middleware`      | Library behaviour no spec rule covers, against the fixture: a response that fails to encode gives a 500 | —                                                                                                               |
 
 Every model with a `TypeId` gets one guard test in its module: true for a value built by its constructor, false for a plain object with the same shape.
 
@@ -272,4 +272,26 @@ Every model with a `TypeId` gets one guard test in its module: true for a value 
 3. `content-negotiation.test.ts`, to prove the fixture, `Client` and grouping work end to end.
 4. `coverage.test.ts`. It fails at first and lists every missing pair: that list is the backlog.
 5. The remaining conformance files, one spec chapter at a time.
-6. Module and type tests (done): `src/<Module>.test.ts` for every module but `Middleware`, whose behaviour is all in the conformance suite; and `.test-d.ts` for `Serializer`, `Registry`, `Relationship` and `QueryParameters`.
+6. Module and type tests (done): `src/<Module>.test.ts` for every module; and `.test-d.ts` for `Serializer`, `Registry`, `Relationship` and `QueryParameters`.
+7. The remaining tests, below.
+
+## Remaining tests
+
+From `TODO.md`'s test list. Each row is placed by `.docs/agents/test-guidance.md`: the first matching row wins.
+
+| Test | Spec rule | Home | Needs |
+| --- | --- | --- | --- |
+| `include` through a relationship to the same type: a resource that is its own friend doesn't loop, and each resource is in `included` once | `#document-compound-documents`, `UniqueResourceObjects` | `document/compound-documents.test.ts` | `user.friends` |
+| A required to-one rejects `data: null` in a create and an update | `#crud-creating`, `#crud-updating` | `crud/creating.test.ts`, `crud/updating.test.ts` | — (`post.author`) |
+| An update accepts `data: null` for an optional to-one and `data: []` for a to-many, and rejects a to-one sent as an array | `#crud-updating-resource-relationships`, `UpdateRelationships` | `crud/updating.test.ts` | `post.editor`, `user.friends` |
+| `toDocument(null)` gives `{ data: null }`, with `included: []` when `include` is sent | `#document-top-level`, `JsonApiDocument` | `document/top-level.test.ts` | `GET /posts/:id/editor` |
+| A relationship that isn't loaded is left out, links and all | `#document-resource-object-relationships`, `RelationshipObjectMembers` | `document/resource-objects.test.ts` | A handler that doesn't load `friends` |
+| A link object without `href` is rejected | `#document-links`, `JsonApiLink` | `document/top-level.test.ts`, decoding the schema | — |
+
+Order:
+
+1. The module and type tests (done).
+2. The fixture: `user.friends` (to-many, to `user`, with `data`, replaceable by an update) and `post.editor` (optional to-one, with `GET /posts/:id/editor`). Update the tests that list a resource's relationships.
+3. The conformance tests.
+
+When a row is done, remove it here and from `TODO.md`.
