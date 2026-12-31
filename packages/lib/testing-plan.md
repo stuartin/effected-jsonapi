@@ -25,7 +25,6 @@ Use `@effect/vitest` (4.2.2, matching `effect` ^4.2.2) on Vitest 5, not `bun:tes
 - `it.effect` runs tests as Effects with the test services provided (`TestClock` and others), the way Effect tests its own code.
 - `it.effect.prop` takes Schema arbitraries, so codec round-trips (`encode ∘ decode`) are generated from the `JsonApi` schemas themselves.
 - `it.effect.fails` marks a rule the library doesn't conform to yet. Once someone fixes it, the run fails, which is the cue to change it to `it.effect`.
-- Vitest's typecheck mode runs `*.test-d.ts` files, so type tests are reported per test in the same run.
 
 The costs: two dev dependencies (`vitest`, `@effect/vitest`), and Vitest starts more slowly than `bun test`. Vitest runs on Node unless started with `bunx --bun vitest`.
 
@@ -36,7 +35,7 @@ The costs: two dev dependencies (`vitest`, `@effect/vitest`), and Vitest starts 
 - Add `packages/lib/vitest.config.ts`:
   - `resolve.alias` maps `effected-jsonapi/<Module>` to `src/<Module>.ts`. Without it, the package resolves its own name to a stale `dist`: `resolve.conditions` is ignored there.
   - `test.include: ["src/**/*.test.ts", "test/**/*.test.ts"]`.
-  - `test.typecheck: { enabled: true, include: ["src/**/*.test-d.ts"] }`.
+  - Type tests (`*.test-d.ts`) run under `bun run check`, not Vitest: its typecheck needs `tsc`, which the workspace doesn't use, and without it reports no errors.
 - Replace the `bun:test` placeholder in `src/Definition.test.ts`.
 
 ## Layout
@@ -273,8 +272,9 @@ Every model with a `TypeId` gets one guard test in its module: true for a value 
 3. `content-negotiation.test.ts`, to prove the fixture, `Client` and grouping work end to end.
 4. `coverage.test.ts`. It fails at first and lists every missing pair: that list is the backlog.
 5. The remaining conformance files, one spec chapter at a time.
-6. Module and type tests, starting with `Serializer.test-d.ts` and the `JsonApi` codecs.
+6. Module and type tests, starting with `Serializer.test-d.ts` (done) and the `JsonApi` codecs.
 
 ## Open questions
 
 - **Several errors in one response.** A handler can't send several errors: each `Errors` class encodes to a one-error document, and `JsonApiErrorDocument` isn't public. So the handler side of `JsonApiBehaviour.MultipleErrorsStatus` can't happen, and `errors/processing.test.ts` only tests the request-decoding side. Either add a way to send several errors (a public error document, or a helper that combines error instances) and test it, or reword the `MultipleErrorsStatus` doc to say the library always sends one error.
+- **Duplicate values in `include`, `sort` and `fields`.** They are accepted as sent, e.g. `include=posts,posts`, and `sort=-name,name`, which sorts one field both ways. The spec doesn't forbid them. Decide whether the codecs should reject them (a 400, like other invalid values) or drop the repeats, then pin it in `src/JsonApi.test.ts`.

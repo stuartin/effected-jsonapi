@@ -10,7 +10,7 @@ export default defineConfig({
         alias: [{ find: /^effected-jsonapi\/(.*)$/, replacement: `${src}/$1.ts` }],
     },
     test: {
+        // Type tests (`*.test-d.ts`) run under `bun run check`: Vitest's typecheck needs `tsc`, which the workspace doesn't use.
         include: ["src/**/*.test.ts", "test/**/*.test.ts"],
-        typecheck: { enabled: true, include: ["src/**/*.test-d.ts"] },
     },
 });

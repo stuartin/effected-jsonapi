@@ -1,6 +1,6 @@
 # Test guidance
 
-Read this before adding a test, a feature, or a jsonapi.org link in `JsonApi`. Tests use `@effect/vitest` (`it.effect`, `it.layer`), following `.references/effect/ai-docs/src/09_testing/`. Run them with `bun run test`.
+Read this before adding a test, a feature, or a jsonapi.org link in `JsonApi`. Tests use `@effect/vitest` (`it.effect`, `it.layer`), following `.references/effect/ai-docs/src/09_testing/`. Run them with `bun run test`; type tests (`*.test-d.ts`) run under `bun run check`.
 
 ## Each fact has one home
 
