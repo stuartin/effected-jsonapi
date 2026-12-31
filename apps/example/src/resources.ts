@@ -5,7 +5,7 @@ import * as Registry from "effected-jsonapi/Registry";
 import { PostSchema } from "./posts/posts-schema"
 import { UserSchema } from "./users/users-schema"
 
-const pagination = Pagination.PageNumberStrategy({ defaultPageSize: 10, maxPageSize: 100 })
+export const pagination = Pagination.PageNumberStrategy({ defaultPageSize: 10, maxPageSize: 100 })
 
 const queryParameters = QueryParameters.make({
     include: { depth: 2 },
