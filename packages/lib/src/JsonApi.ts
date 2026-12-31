@@ -110,8 +110,17 @@ export const JsonApiObject: JsonApiObject = Schema.Struct({
 }).annotate({ identifier: "jsonApi.JsonApiObject", description: "The server's JSON:API implementation." });
 
 /**
- * A link: a URI string, or a link object with an `href`. `describedby` is kept
- * to a URI string here.
+ * A link: a URI string, or a link object with an `href`.
+ *
+ * @remarks
+ * - `rel` must be a link relation type (RFC 8288): a registered name, e.g.
+ *   `next`, or an absolute URI.
+ * - Each `hreflang` must be a language tag (RFC 5646), e.g. `en-GB`.
+ * - `describedby` is a string or a link object, one level deep: its own link
+ *   object has no `describedby`.
+ * - `href` is not checked as a URI-reference (RFC 3986): a link the
+ *   serializer builds from a slightly-off path would otherwise fail the
+ *   response with a `500`.
  *
  * See {@link https://jsonapi.org/format/#document-links | JSON:API: Links}.
  *
@@ -120,16 +129,39 @@ export const JsonApiObject: JsonApiObject = Schema.Struct({
  */
 export interface JsonApiLink extends Schema.Union<readonly [
     Schema.String,
-    Schema.Struct<{
-        readonly href: Schema.String;
-        readonly rel: Schema.optionalKey<Schema.String>;
-        readonly describedby: Schema.optionalKey<Schema.String>;
-        readonly title: Schema.optionalKey<Schema.String>;
-        readonly type: Schema.optionalKey<Schema.String>;
-        readonly hreflang: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.$Array<Schema.String>]>>;
-        readonly meta: Schema.optionalKey<JsonApiMeta>;
+    Schema.Struct<LinkObjectFields & {
+        readonly describedby: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.Struct<LinkObjectFields>]>>;
     }>,
 ]> { }
+
+// The members of a link object, but `describedby`.
+type LinkObjectFields = {
+    readonly href: Schema.String;
+    readonly rel: Schema.optionalKey<Schema.String>;
+    readonly title: Schema.optionalKey<Schema.String>;
+    readonly type: Schema.optionalKey<Schema.String>;
+    readonly hreflang: Schema.optionalKey<Schema.Union<readonly [Schema.String, Schema.$Array<Schema.String>]>>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+};
+
+// A link relation type (RFC 8288 section 2.1): a registered name, or an
+// extension relation type, an absolute URI.
+const LinkRelationType = Schema.String.check(Schema.isPattern(/^(?:[a-z][a-z0-9.-]*|[A-Za-z][A-Za-z0-9+.-]*:\S+)$/));
+
+// A language tag (RFC 5646): its well-formed syntax, letters then subtags of
+// letters and digits, e.g. `en`, `en-GB`, `zh-Hant-TW`, `x-private`.
+const LanguageTag = Schema.String.check(Schema.isPattern(/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/));
+
+const linkObjectFields: LinkObjectFields = {
+    href: Schema.String.annotate({ description: "The link's URI-reference." }),
+    rel: Schema.optionalKey(LinkRelationType.annotate({ description: "The link's relation type, e.g. `next`." })),
+    title: Schema.optionalKey(Schema.String.annotate({ description: "A human-readable label for the link." })),
+    type: Schema.optionalKey(Schema.String.annotate({ description: "The media type of the link's target." })),
+    hreflang: Schema.optionalKey(Schema.Union([LanguageTag, Schema.Array(LanguageTag)]).annotate({
+        description: "The language tag, or tags, of the link's target, e.g. `en-GB`.",
+    })),
+    meta: Schema.optionalKey(JsonApiMeta),
+};
 
 /**
  * The {@link JsonApiLink} schema.
@@ -140,15 +172,10 @@ export interface JsonApiLink extends Schema.Union<readonly [
 export const JsonApiLink: JsonApiLink = Schema.Union([
     Schema.String,
     Schema.Struct({
-        href: Schema.String.annotate({ description: "The link's URI-reference." }),
-        rel: Schema.optionalKey(Schema.String.annotate({ description: "The link's relation type." })),
-        describedby: Schema.optionalKey(Schema.String.annotate({ description: "A link to a description document, e.g. a JSON Schema." })),
-        title: Schema.optionalKey(Schema.String.annotate({ description: "A human-readable label for the link." })),
-        type: Schema.optionalKey(Schema.String.annotate({ description: "The media type of the link's target." })),
-        hreflang: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)]).annotate({
-            description: "The language or languages of the link's target.",
+        ...linkObjectFields,
+        describedby: Schema.optionalKey(Schema.Union([Schema.String, Schema.Struct(linkObjectFields)]).annotate({
+            description: "A link to a description document, e.g. a JSON Schema.",
         })),
-        meta: Schema.optionalKey(JsonApiMeta),
     }),
 ]).annotate({ identifier: "jsonApi.Link" });
 
@@ -658,7 +685,8 @@ type PartialFields<Fields extends Schema.Struct.Fields> = {
 // =============================================================================
 
 /**
- * Where an error came from in the request.
+ * Where an error came from in the request: exactly one of `pointer`,
+ * `parameter` or `header`.
  *
  * See {@link https://jsonapi.org/format/#error-objects | JSON:API: Error Objects}.
  *
@@ -687,7 +715,9 @@ export const JsonApiErrorSource: JsonApiErrorSource = Schema.Struct({
     header: Schema.optionalKey(Schema.String.annotate({
         description: "The name of the request header that caused the error.",
     })),
-}).annotate({ identifier: "jsonApi.ErrorSource", description: "References to the primary source of the error." });
+}).check(Schema.makeFilter((source) =>
+    Object.keys(source).length === 1 || "Expected exactly one of `pointer`, `parameter` or `header`"))
+    .annotate({ identifier: "jsonApi.ErrorSource", description: "References to the primary source of the error." });
 
 /**
  * The `source.pointer` of a value in the request document, from its path, e.g.
@@ -735,7 +765,7 @@ export const JsonApiErrorLinks: JsonApiErrorLinks = Schema.Struct({
 }).annotate({ identifier: "jsonApi.ErrorLinks", description: "Links about the error." });
 
 /**
- * An error object.
+ * An error object: at least one member.
  *
  * See {@link https://jsonapi.org/format/#error-objects | JSON:API: Error Objects}.
  *
@@ -786,7 +816,8 @@ export const JsonApiErrorObject: JsonApiErrorObject = Schema.Struct({
     source: Schema.optionalKey(JsonApiErrorSource),
     links: Schema.optionalKey(JsonApiErrorLinks),
     meta: Schema.optionalKey(JsonApiMeta),
-}).annotate({ identifier: "jsonApi.ErrorObject" });
+}).check(Schema.makeFilter((error) => Object.keys(error).length > 0 || "Expected at least one member"))
+    .annotate({ identifier: "jsonApi.ErrorObject" });
 
 /**
  * A document with top-level `errors`: at least one error object, and optional
@@ -1205,7 +1236,9 @@ export declare namespace JsonApiBehaviour {
      * Member names are case-sensitive, with letters, digits or U+0080 and above
      * at both ends, and `-`, `_` and space also allowed inside.
      *
-     * Enforced for resource types and field names when a registry builds its resources.
+     * Enforced for resource types and field names when a registry builds its
+     * resources. The spec also recommends URL-safe names, without space or
+     * U+0080 and above; that is not enforced, since the spec allows both.
      *
      * See {@link https://jsonapi.org/format/#document-member-names | JSON:API: Member Names}.
      *
