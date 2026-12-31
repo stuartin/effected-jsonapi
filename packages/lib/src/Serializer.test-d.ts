@@ -15,7 +15,7 @@ type PostOptions = Serializer.ResourceOptions<D, "post">;
 // The argument of a link or meta function.
 type ArgsOf<F> = F extends (args: infer A) => unknown ? A : never;
 
-const { user } = registry.resources;
+const { user, post } = registry.resources;
 const url = "/";
 const ada = { id: "1", name: "Ada Lovelace", email: "ada@example.com" };
 const notes = { id: "1", title: "Notes", authorId: "1" };
@@ -74,6 +74,31 @@ describe("ResourceSerializer.toDocument", () => {
         serializer.user.toDocument(ada, { include: { posts: {} } }, { url });
         // @ts-expect-error each post's `author` isn't loaded.
         serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: { author: {} } } }, { url });
+    });
+
+    it("never takes null for a required to-one", () => {
+        serializer.post.toDocument({ ...notes, author: { id: "1" } }, {}, { url });
+        // @ts-expect-error `author` is required.
+        serializer.post.toDocument({ ...notes, author: null }, {}, { url });
+    });
+
+    it("takes a full model, or nothing, for a relationship a decoded query may include", () => {
+        const query = {} as typeof user.QueryParameters.Type;
+        serializer.user.toDocument(ada, query, { url });
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: ada }] }, query, { url });
+        // @ts-expect-error an identifier isn't a full post.
+        serializer.user.toDocument({ ...ada, posts: [{ id: "1" }] }, query, { url });
+        // Beyond the include depth, `author.posts` takes identifiers.
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { ...ada, posts: [{ id: "1" }] } }] }, query, { url });
+    });
+
+    it("takes identifiers for the relationships a literal include doesn't name", () => {
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { id: "1" } }] }, { include: { posts: {} } }, { url });
+        // An identifier that isn't a fresh literal may have more members.
+        const author = { id: "1", name: "Ada Lovelace" };
+        serializer.post.toDocument({ ...notes, author }, {}, { url });
+        // @ts-expect-error a fresh literal has only the id.
+        serializer.post.toDocument({ ...notes, author: { id: "1", name: "Ada Lovelace" } }, {}, { url });
     });
 
     it("takes only the type's include paths and fields", () => {

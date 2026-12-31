@@ -25,7 +25,10 @@ layer(Fixture.layer)((it) => {
                         type: "post",
                         id: "1",
                         attributes: { title: "Notes on the Analytical Engine", authorId: "1" },
-                        relationships: { author: { data: { type: "user", id: "1" }, links: { related: "/posts/1/author" } } },
+                        relationships: {
+                            author: { data: { type: "user", id: "1" }, links: { related: "/posts/1/author" } },
+                            editor: { data: { type: "user", id: "3" } },
+                        },
                         links: { self: "/posts/1" },
                     });
                 }));
@@ -88,6 +91,16 @@ layer(Fixture.layer)((it) => {
             it.effect("sends a relationship with data: false with its links and no data", () =>
                 Effect.gen(function* () {
                     assert.deepStrictEqual((yield* getUser("1")).relationships?.followers, { links: { related: "/users/1/followers" } });
+                }));
+
+            it.effect("leaves out a relationship that isn't loaded, links and all", () =>
+                Effect.gen(function* () {
+                    // Post 3 is included through `author.posts`, without its own `author` loaded.
+                    const res = yield* request("GET", "/posts/2?include=author.posts", { schema: post.Document });
+                    const included = (res.body as { readonly included: ReadonlyArray<{ readonly type: string; readonly id: string }> }).included;
+                    const post3 = included.find(({ type, id }) => type === "post" && id === "3");
+                    assert.isDefined(post3);
+                    assert.isFalse("relationships" in post3!);
                 }));
 
             it("rejects a relationship with data: false and neither links nor meta", () => {

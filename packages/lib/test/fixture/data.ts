@@ -3,10 +3,18 @@ import type { PostSchema, UserSchema } from "./registry";
 type User = typeof UserSchema.Type;
 type Post = typeof PostSchema.Type;
 
-/** The fixture's rows. Each test file gets its own copy, as Vitest isolates files. User 3 has no posts. */
+/**
+ * The fixture's rows. Each test file gets its own copy, as Vitest isolates
+ * files. User 3 has no posts and no friends; user 1 is their own friend.
+ * Only post 1 has an editor.
+ */
 export const data: {
     readonly users: Array<User>;
     readonly posts: Array<Post>;
+    /** The friend ids of each user. */
+    readonly friends: Record<string, ReadonlyArray<string>>;
+    /** The editor id of each post that has one. */
+    readonly editors: Record<string, string | undefined>;
 } = {
     users: [
         { id: "1", name: "Ada Lovelace", email: "ada@example.com" },
@@ -18,21 +26,35 @@ export const data: {
         { id: "2", title: "On Computable Numbers", authorId: "2" },
         { id: "3", title: "Computing Machinery and Intelligence", authorId: "2" },
     ],
+    friends: { "1": ["1", "2"], "2": ["3"] },
+    editors: { "1": "3" },
 };
 
 const postsBy = (user: User) => data.posts.filter((post) => post.authorId === user.id);
 const authorOf = (post: Post) => data.users.find((user) => user.id === post.authorId)!;
+const friendsOf = (user: User) => data.users.filter((friend) => data.friends[user.id]?.includes(friend.id));
+const editorOf = (post: Post) => data.users.find((user) => user.id === data.editors[post.id]) ?? null;
 
-/** A user with its posts, and each post's author: every path `include` can name. */
+// A related user with its own relationships: the second segment of a path.
+const loadRelated = (user: User) => ({ ...user, posts: postsBy(user), friends: friendsOf(user) });
+
+/** A user with its posts and friends, and theirs: every path `include` can name. */
 export const loadUser = (user: User) => ({
     ...user,
-    posts: postsBy(user).map((post) => ({ ...post, author: authorOf(post) })),
+    posts: postsBy(user).map((post) => ({ ...post, author: authorOf(post), editor: editorOf(post) })),
+    friends: friendsOf(user).map(loadRelated),
 });
 
-/** A post with its author, and the author's posts: every path `include` can name. */
+/** A post with its author and editor, and theirs: every path `include` can name. */
 export const loadPost = (post: Post) => {
-    const author = authorOf(post);
-    return { ...post, author: { ...author, posts: postsBy(author) } };
+    const editor = editorOf(post);
+    return { ...post, author: loadRelated(authorOf(post)), editor: editor && loadRelated(editor) };
+};
+
+/** The editor of a post, loaded as `loadUser` loads a user, or `null`. */
+export const loadEditor = (post: Post) => {
+    const editor = editorOf(post);
+    return editor && loadUser(editor);
 };
 
 type Filter = { readonly [key: string]: unknown } | undefined;
@@ -45,11 +67,16 @@ const matches = <A extends { readonly [key: string]: unknown }>(row: A, filter: 
 
 /** Whether a user matches a decoded `filter`, e.g. `{ posts: { title } }`. */
 export const userMatches = (user: User, filter: Filter): boolean =>
-    matches(user, filter, (name, sub) => name === "posts" && postsBy(user).some((post) => postMatches(post, sub)));
+    matches(user, filter, (name, sub) =>
+        name === "posts" ? postsBy(user).some((post) => postMatches(post, sub))
+        : name === "friends" && friendsOf(user).some((friend) => userMatches(friend, sub)));
 
 /** Whether a post matches a decoded `filter`, e.g. `{ author: { name } }`. */
 export const postMatches = (post: Post, filter: Filter): boolean =>
-    matches(post, filter, (name, sub) => name === "author" && userMatches(authorOf(post), sub));
+    matches(post, filter, (name, sub) => {
+        const user = name === "author" ? authorOf(post) : name === "editor" ? editorOf(post) : null;
+        return user !== null && userMatches(user, sub);
+    });
 
 /** Rows sorted by each field in turn, as a decoded `sort` lists them. See `JsonApiBehaviour.SortOrder`. */
 export const sortBy = <A>(rows: ReadonlyArray<A>, sort: ReadonlyArray<{ readonly field: string; readonly direction: "asc" | "desc" }> = []) =>

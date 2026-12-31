@@ -1,6 +1,6 @@
 import { assert, describe, it, layer } from "@effect/vitest";
-import { Effect, Schema } from "effect";
-import type * as JsonApi from "../../../src/JsonApi";
+import { Effect, Exit, Schema } from "effect";
+import * as JsonApi from "../../../src/JsonApi";
 import * as Fixture from "../../fixture/layer";
 import { registry } from "../../fixture/registry";
 import { makeRegistry, request, sourceOf } from "../../utils";
@@ -30,6 +30,16 @@ layer(Fixture.layer)((it) => {
                     const res = yield* request("POST", "/users", { body: {} });
                     assert.strictEqual(res.status, 400);
                     assert.deepStrictEqual(sourceOf(res.body), { pointer: "/data" });
+                }));
+
+            it.effect("sends data: null for an empty to-one, with included empty when include is sent", () =>
+                Effect.gen(function* () {
+                    const empty = (yield* request("GET", "/posts/2/editor", { schema: user.Document })).body as UserDocument;
+                    const included = (yield* request("GET", "/posts/2/editor?include=posts", { schema: user.Document })).body as UserDocument;
+                    assert.isNull(empty.data);
+                    assert.isFalse("included" in empty);
+                    assert.isNull(included.data);
+                    assert.deepStrictEqual((included as { readonly included?: unknown }).included, []);
                 }));
         });
 
@@ -125,6 +135,11 @@ layer(Fixture.layer)((it) => {
                     assert.strictEqual(body.data!.links.self, "/users/1");
                     assert.deepStrictEqual(body.links.describedby, { href: "/openapi.json", type: "application/vnd.oai.openapi+json" });
                 }));
+
+            it("rejects a link object without href", () => {
+                assert.isTrue(Exit.isFailure(Schema.decodeUnknownExit(JsonApi.JsonApiLink)({ title: "Users" })));
+                assert.isTrue(Exit.isSuccess(Schema.decodeUnknownExit(JsonApi.JsonApiLink)({ href: "/users", title: "Users" })));
+            });
         });
 
         /** {@link JsonApi.JsonApiLinks} */

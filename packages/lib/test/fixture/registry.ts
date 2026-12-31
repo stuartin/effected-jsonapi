@@ -19,8 +19,10 @@ const options = { include: { depth: 2 }, fields: true, sort: true, filter: { dep
 
 /**
  * The fixture's contract: `user` and `post`, related both ways. `user` also
- * has a `describedby` link, relationship `meta` on `posts`, and `followers`,
- * a relationship with `data: false`. `user` pages by number, `post` by cursor.
+ * has a `describedby` link, relationship `meta` on `posts`, `friends`, a
+ * to-many to its own type, and `followers`, a relationship with `data: false`.
+ * `post` has a required `author` and an optional `editor`. `user` pages by
+ * number, `post` by cursor.
  */
 export const registry = Registry.make({
     user: {
@@ -38,7 +40,11 @@ export const registry = Registry.make({
 }, { jsonapi: { version: "1.1" } }).relationships({
     user: (r) => ({
         posts: r.many("post", { links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }),
+        friends: r.many("user"),
         followers: r.many("user", { data: false, links: { related: true } }),
     }),
-    post: (r) => ({ author: r.one("user", { required: true, links: { related: true } }) }),
+    post: (r) => ({
+        author: r.one("user", { required: true, links: { related: true } }),
+        editor: r.one("user"),
+    }),
 });
