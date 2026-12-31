@@ -2,6 +2,7 @@ import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "../api";
 import { db } from "../database";
+import { pagination } from "../resources";
 import { serializer } from "../serializer";
 import * as JsonApiError from "effected-jsonapi/Errors";
 import * as QueryParameters from "effected-jsonapi/QueryParameters";
@@ -28,7 +29,7 @@ export const UsersHandlers = HttpApiBuilder.group(Api, "users", (handlers) =>
             .handle(
                 "list",
                 Effect.fn("users.list")(function* ({ query, request }) {
-                    const { number, size } = query.page
+                    const { number, size } = query.page ?? pagination.defaultPage
                     const include = {
                         posts: QueryParameters.hasInclude(query, "posts") && {
                             include: { author: QueryParameters.hasInclude(query, "posts.author") },

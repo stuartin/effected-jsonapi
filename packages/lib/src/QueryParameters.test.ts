@@ -33,12 +33,12 @@ describe("QueryParameters.toSchema", () => {
     });
 
     it("follows one relationship with include: true", () => {
-        assert.deepStrictEqual(decoded({ include: true }, { include: "posts" }), { include: { posts: {} } });
+        assert.deepStrictEqual(decoded({ include: true }, { include: "posts" }), { include: { posts: true } });
         rejects({ include: true }, { include: "posts.author" });
     });
 
     it("follows relationships up to depth", () => {
-        assert.deepStrictEqual(decoded({ include: { depth: 2 } }, { include: "posts.author" }), { include: { posts: { author: {} } } });
+        assert.deepStrictEqual(decoded({ include: { depth: 2 } }, { include: "posts.author" }), { include: { posts: { author: true } } });
         rejects({ include: { depth: 2 } }, { include: "posts.author.posts" });
     });
 
@@ -59,10 +59,16 @@ describe("QueryParameters.toSchema", () => {
         assert.deepStrictEqual(decoded({ filter: { depth: 2 } }, { "filter[posts.title]": "Hello" }), { filter: { posts: { title: "Hello" } } });
     });
 
-    it("sets page to the strategy's first page when none is sent", () => {
-        assert.deepStrictEqual(decoded({ page: true }, {}), { page: Pagination.defaultStrategy.defaultPage });
-        const strategy = Pagination.CursorStrategy();
-        assert.deepStrictEqual(decoded({ page: { strategy } }, {}), { page: strategy.defaultPage });
+    it("leaves page out when none is sent", () => {
+        assert.deepStrictEqual(decoded({ page: true }, {}), {});
+        assert.deepStrictEqual(decoded({ page: { strategy: Pagination.CursorStrategy() } }, {}), {});
+    });
+
+    it("decodes include into a tree whose paths end in true", () => {
+        assert.deepStrictEqual(
+            decoded({ include: { depth: 2 } }, { include: "friends,posts,posts.author,posts.editor" }),
+            { include: { friends: true, posts: { author: true, editor: true } } },
+        );
     });
 });
 
@@ -93,7 +99,7 @@ describe("QueryParameters.toDocumentOptions", () => {
 
 describe("QueryParameters.hasInclude", () => {
     it("is true when every segment of the path is included", () => {
-        const query: { readonly include?: { readonly posts?: { readonly author?: {} } } } = { include: { posts: {} } };
+        const query: { readonly include?: { readonly posts?: true | { readonly author?: true } } } = { include: { posts: true } };
         assert.isTrue(QueryParameters.hasInclude(query, "posts"));
         assert.isFalse(QueryParameters.hasInclude(query, "posts.author"));
         assert.isFalse(QueryParameters.hasInclude({}, "posts" as never));

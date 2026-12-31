@@ -86,7 +86,7 @@ export interface Options {
     /**
      * Accepts `include`, when set to `true` or `{ depth }`: comma-separated
      * relationship paths, decoded into a tree, e.g. `posts.author` ->
-     * `{ posts: { author: {} } }`.
+     * `{ posts: { author: true } }`.
      *
      * See {@link JsonApi.JsonApiQueryInclude}.
      */
@@ -145,7 +145,7 @@ export interface QueryParametersSchema<D extends Definition.Definitions, T exten
  * @category models
  * @since 0.1.0
  */
-export type IncludeAny = { readonly [name: string]: IncludeAny | undefined };
+export type IncludeAny = { readonly [name: string]: true | IncludeAny | undefined };
 
 /**
  * A decoded `fields` of any resource: field names by type. See {@link Fields}.
@@ -192,8 +192,12 @@ export type DefaultOptions = typeof defaultOptions;
 export type DocumentOptions<O extends Options> = Pick<O, Extract<keyof O, "include" | "fields">>;
 
 /**
- * The decoded query parameters. Each is `undefined` when not sent, but `page`,
- * which is then the strategy's {@link Pagination.Strategy.defaultPage}.
+ * The decoded query parameters. Each is `undefined` when not sent.
+ *
+ * @remarks
+ * Without `page`, serve the strategy's first page:
+ * `query.page ?? strategy.defaultPage`, as the `Serializer` does for the
+ * pagination links. See {@link Pagination.Strategy.defaultPage}.
  *
  * @category type-level
  * @since 0.1.0
@@ -203,7 +207,7 @@ export type Decoded<D extends Definition.Definitions, T extends keyof D & string
     & When<O["fields"], { readonly fields?: Fields<D, T, DepthOf<O["include"]>> }>
     & When<O["sort"], { readonly sort?: Sort<D, T> }>
     & When<O["filter"], { readonly filter?: Filter<D, T, DepthOf<O["filter"]>> }>
-    & When<O["page"], { readonly page: Page<O["page"]> }>
+    & When<O["page"], { readonly page?: Page<O["page"]> }>
 >;
 
 /**
@@ -222,13 +226,16 @@ export type Encoded<D extends Definition.Definitions, T extends keyof D & string
 
 /**
  * A decoded `include`: the relationships of `T` to follow, up to `Depth` deep,
- * e.g. `posts.author` -> `{ posts: { author: {} } }`.
+ * each `true`, or the relationships to follow from it, e.g. `posts.author` ->
+ * `{ posts: { author: true } }`.
  *
  * @category type-level
  * @since 0.1.0
  */
 export type Include<D extends Definition.Definitions, T extends keyof D, Depth extends number> = Depth extends 0 ? {} : {
-    readonly [K in Relationship.DataNames<D[T]["relationships"]>]?: Include<D, Relationship.Target<D, T, K>, Prev[Depth]>;
+    readonly [K in Relationship.DataNames<D[T]["relationships"]>]?:
+        | true
+        | (Prev[Depth] extends 0 ? never : Include<D, Relationship.Target<D, T, K>, Prev[Depth]>);
 };
 
 /**
@@ -283,25 +290,28 @@ export type PageStrategy<O extends Options> = O["page"] extends true | object ? 
 
 /**
  * The relationship paths of a decoded `include`, as a client writes them,
- * e.g. `"author" | "author.posts"` for `{ author?: { posts?: {} } }`.
+ * e.g. `"author" | "author.posts"` for `{ author?: true | { posts?: true } }`.
  *
  * @category type-level
  * @since 0.1.0
  */
 export type IncludePath<I> = {
-    readonly [K in keyof I & string]-?: K | `${K}.${IncludePath<NonNullable<I[K]>>}`;
+    readonly [K in keyof I & string]-?: [Subtree<I[K]>] extends [never] ? K : K | `${K}.${IncludePath<Subtree<I[K]>>}`;
 }[keyof I & string];
 
 /**
  * A decoded `include` with every segment of `P` required, e.g.
- * `"author.posts"` -> `{ author: { posts: {} } }`. See {@link hasInclude}.
+ * `"author.posts"` -> `{ author: { posts: true } }`. See {@link hasInclude}.
  *
  * @category type-level
  * @since 0.1.0
  */
 export type WithIncludePath<I, P extends string> = P extends `${infer K}.${infer Rest}`
-    ? I & { readonly [_ in K]: WithIncludePath<NonNullable<I[K & keyof I]>, Rest> }
+    ? I & { readonly [_ in K]: WithIncludePath<Subtree<I[K & keyof I]>, Rest> }
     : I & { readonly [_ in P]: NonNullable<I[P & keyof I]> };
+
+// The relationships to follow from an `include` node: none for `true`.
+type Subtree<Node> = Exclude<NonNullable<Node>, true>;
 
 // `Options`, narrowed to the object form of each option `O` sets: gives
 // `make`'s options and their settings (`depth`, `strategy`) their hover docs.
@@ -446,13 +456,28 @@ export const toDocumentOptions = <O extends Options>(options: O): DocumentOption
 // Schemas
 // =============================================================================
 
-// "a.b,c" <-> { a: { b: {} }, c: {} }
+// ["a.b", "c"] -> { a: { b: true }, c: true }: a path that goes on replaces a `true`.
+const toIncludeTree = (paths: ReadonlyArray<string>): IncludeAny => {
+    const tree: { [name: string]: true | IncludeAny } = {};
+    for (const path of paths) {
+        const names = path.split(".");
+        const last = names.pop()!;
+        const node = names.reduce<{ [name: string]: true | IncludeAny }>(
+            (node, name) => (node[name] = typeof node[name] === "object" ? node[name] : {}) as { [name: string]: true | IncludeAny },
+            tree,
+        );
+        node[last] ??= true;
+    }
+    return tree;
+};
+
+// "a.b,c" <-> { a: { b: true }, c: true }
 const includeFromString = (paths: ReadonlyArray<string>) =>
     JsonApi.JsonApiQueryInclude(paths).pipe(Schema.decodeTo(Schema.Record(Schema.String, Schema.Unknown), {
-        decode: SchemaGetter.transform((paths: ReadonlyArray<string>) => Path.nest(paths.map((path) => [path, {}]))),
-        // A relationship with nothing below it ends a path.
+        decode: SchemaGetter.transform(toIncludeTree),
+        // `true`, or a relationship with nothing below it, ends a path.
         encode: SchemaGetter.transform((tree) =>
-            Path.flatten(tree, (_, sub) => sub == null || Record.isEmptyRecord(sub as IncludeAny)).map(([path]) => path)),
+            Path.flatten(tree, (_, sub) => typeof sub !== "object" || sub === null || Record.isEmptyRecord(sub)).map(([path]) => path)),
     }));
 
 // The paths through the resources of `definitions`, from `type`, up to
@@ -531,17 +556,15 @@ export const toSchema = (definitions: Definition.Definitions, type: string, opti
     }
 
     const query = JsonApi.JsonApiQuery(params, families);
-    if (!filter && strategy === undefined) return query;
+    if (!filter) return query;
 
     // The decoded query: as `query` decodes it, with `filter` nested by
-    // relationship, and `page` always set: a request without `page[...]` gets
-    // the strategy's first page.
+    // relationship.
     const decoded: Record<string, Schema.Top> = {};
     for (const [name, schema] of Object.entries({ ...params, ...families })) {
         decoded[name] = Schema.optionalKey(Schema.toType(schema));
     }
-    if (filter) decoded.filter = Schema.optionalKey(Schema.Struct(toFilterFields(Path.nest(attributePaths))));
-    if (strategy) decoded.page = Schema.toType(strategy.Page);
+    decoded.filter = Schema.optionalKey(Schema.Struct(toFilterFields(Path.nest(attributePaths))));
     const isAttributePath = new Set(attributePaths.map(([path]) => path));
 
     // Typed as `DecodedAny`: both schemas are built from `options`, and
@@ -554,7 +577,6 @@ export const toSchema = (definitions: Definition.Definitions, type: string, opti
             ...(query.filter !== undefined && {
                 filter: Path.nest(Object.entries(query.filter).filter(([, value]) => value !== undefined)),
             }),
-            ...(strategy !== undefined && { page: query.page ?? strategy.defaultPage }),
         })),
         encode: SchemaGetter.transform((query: DecodedAny) => ({
             ...query,

@@ -17,6 +17,9 @@ export const PostSchema = Schema.Struct({
 
 const options = { include: { depth: 2 }, fields: true, sort: true, filter: { depth: 2 } } as const;
 
+/** `post`'s pagination strategy. `user` has `Pagination.defaultStrategy`. */
+export const postStrategy = Pagination.CursorStrategy();
+
 /**
  * The fixture's contract: `user` and `post`, related both ways. `user` also
  * has a `describedby` link, relationship `meta` on `posts`, `friends`, a
@@ -33,7 +36,7 @@ export const registry = Registry.make({
     },
     post: {
         model: PostSchema,
-        queryParameters: QueryParameters.make({ ...options, page: { strategy: Pagination.CursorStrategy() } }),
+        queryParameters: QueryParameters.make({ ...options, page: { strategy: postStrategy } }),
         document: { links: { self: true } },
         resource: { links: { self: true } },
     },
