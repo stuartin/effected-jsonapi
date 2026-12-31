@@ -75,9 +75,8 @@ export interface Strategy<Members extends Schema.Struct.Fields = Schema.Struct.F
     readonly Page: JsonApi.JsonApiQueryPage<Members>;
     /**
      * The page when the request sends no `page[...]` member, e.g.
-     * `{ number: 1, size: 10 }`: `Page` with every member defaulted. A
-     * resource's decoded query parameters use it then, so `query.page` is
-     * always set.
+     * `{ number: 1, size: 10 }`: `Page` with every member defaulted. Serve
+     * it when `query.page` is `undefined`: `query.page ?? strategy.defaultPage`.
      */
     readonly defaultPage: JsonApi.JsonApiQueryPage<Members>["Type"];
     readonly Meta: Meta;

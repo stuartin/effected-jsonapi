@@ -68,12 +68,12 @@ describe("ResourceSerializer.toDocument", () => {
     });
 
     it("requires each relationship the query includes to be loaded", () => {
-        serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: {} } }, { url });
-        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: ada }] }, { include: { posts: { author: {} } } }, { url });
+        serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: true } }, { url });
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: ada }] }, { include: { posts: { author: true } } }, { url });
         // @ts-expect-error `posts` isn't loaded.
-        serializer.user.toDocument(ada, { include: { posts: {} } }, { url });
+        serializer.user.toDocument(ada, { include: { posts: true } }, { url });
         // @ts-expect-error each post's `author` isn't loaded.
-        serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: { author: {} } } }, { url });
+        serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: { author: true } } }, { url });
     });
 
     it("never takes null for a required to-one", () => {
@@ -93,7 +93,7 @@ describe("ResourceSerializer.toDocument", () => {
     });
 
     it("takes identifiers for the relationships a literal include doesn't name", () => {
-        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { id: "1" } }] }, { include: { posts: {} } }, { url });
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: { id: "1" } }] }, { include: { posts: true } }, { url });
         // An identifier that isn't a fresh literal may have more members.
         const author = { id: "1", name: "Ada Lovelace" };
         serializer.post.toDocument({ ...notes, author }, {}, { url });
@@ -103,7 +103,11 @@ describe("ResourceSerializer.toDocument", () => {
 
     it("takes only the type's include paths and fields", () => {
         // @ts-expect-error `bogus` isn't a relationship.
-        serializer.user.toDocument(ada, { include: { bogus: {} } }, { url });
+        serializer.user.toDocument(ada, { include: { bogus: true } }, { url });
+        // @ts-expect-error an include path ends in `true`.
+        serializer.user.toDocument({ ...ada, posts: [notes] }, { include: { posts: 1 } }, { url });
+        // @ts-expect-error `author` is as deep as `include` goes: only `true`.
+        serializer.user.toDocument({ ...ada, posts: [{ ...notes, author: ada }] }, { include: { posts: { author: {} } } }, { url });
         // @ts-expect-error `bogus` isn't a field of `user`.
         serializer.user.toDocument(ada, { fields: { user: ["bogus"] } }, { url });
     });

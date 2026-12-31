@@ -60,8 +60,9 @@ type IncludeOf<Q> = "include" extends keyof Q ? Q[keyof Q & "include"] : undefin
 // while `Q` is still being inferred is too slow for TypeScript.
 type ModelOf<D extends Definition.Definitions, T extends keyof D, Q> = Q extends unknown ? Model<D, T, IncludeOf<Q>> : never;
 
-// A decoded `include`, looking through `undefined`; `{}` when there is none.
-type IncludeTree<Include> = [NonNullable<Include>] extends [never] ? {} : NonNullable<Include>;
+// The relationships to follow from a decoded `include` node, looking through
+// `undefined`; `{}` when there are none, as for `true`.
+type IncludeTree<Include> = [Exclude<NonNullable<Include>, true>] extends [never] ? {} : Exclude<NonNullable<Include>, true>;
 
 // The keys that `I` requires.
 type RequiredKeys<I> = { [K in keyof I]-?: {} extends Pick<I, K> ? never : K }[keyof I];
@@ -106,7 +107,7 @@ export interface ResourceSerializer<D extends Definition.Definitions, T extends 
      * ```ts
      * serializer.post.toDocument(
      *   { id: "1", title: "Hello", author: { id: "1", name: "Ada" } },
-     *   { include: { author: {} } },
+     *   { include: { author: true } },
      *   { url: "/posts/1?include=author" }
      * )
      * // { data: { type: "post", id: "1", ..., relationships: { author: { data: { type: "user", id: "1" } } } },
@@ -500,6 +501,8 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         // The include subtrees already followed from each resource. The tree
         // is finite, so cycles like `user -> friends -> user` end.
         const walked = new Map<string, Set<QueryParameters.IncludeAny>>();
+        // The subtree of a `true` node: nothing to follow.
+        const leaf: QueryParameters.IncludeAny = {};
         // Adds the related resources that `tree` names, then follows their
         // own includes.
         const walk = (type: string, model: any, tree: QueryParameters.IncludeAny): void => {
@@ -512,7 +515,7 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
                 if (next === undefined) continue;
                 for (const other of toArray(model[name])) {
                     add(r.target, other);
-                    walk(r.target, other, next);
+                    walk(r.target, other, next === true ? leaf : next);
                 }
             }
         };

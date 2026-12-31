@@ -25,11 +25,11 @@ describe("QueryParameters.make", () => {
 });
 
 describe("QueryParameters.Decoded", () => {
-    it("has only the parameters the options set, page always set", () => {
+    it("has only the parameters the options set, each optional", () => {
         expectTypeOf<keyof QueryParameters.Decoded<D, "user", {}>>().toEqualTypeOf<never>();
         expectTypeOf<keyof QueryParameters.Decoded<D, "user", { sort: true; page: true }>>().toEqualTypeOf<"sort" | "page">();
         expectTypeOf<QueryParameters.Decoded<D, "user", { page: true }>["page"]>()
-            .toEqualTypeOf<typeof Pagination.defaultStrategy.Page.Type>();
+            .toEqualTypeOf<typeof Pagination.defaultStrategy.Page.Type | undefined>();
     });
 
     it("follows data relationships up to depth in include", () => {

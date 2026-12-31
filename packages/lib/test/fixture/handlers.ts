@@ -1,8 +1,10 @@
 import { Effect, Layer } from "effect";
+import * as Pagination from "effected-jsonapi/Pagination";
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api";
 import * as Errors from "effected-jsonapi/Errors";
 import { Api } from "./api";
 import { byCursor, byNumber, data, loadEditor, loadPost, loadUser, postMatches, sortBy, userMatches } from "./data";
+import { postStrategy } from "./registry";
 import { serializer } from "./serializer";
 
 // See `JsonApiBehaviour.ResourceNotFound`.
@@ -37,7 +39,7 @@ const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (h
             .handle("list", ({ query, request }) =>
                 Effect.sync(() => {
                     const users = sortBy(data.users.filter((user) => userMatches(user, query.filter)), query.sort);
-                    return serializer.user.toDocumentCollection(byNumber(users, query.page).map(loadUser), query, {
+                    return serializer.user.toDocumentCollection(byNumber(users, query.page ?? Pagination.defaultStrategy.defaultPage).map(loadUser), query, {
                         url: request.url,
                         pagination: { total: users.length },
                     });
@@ -88,7 +90,7 @@ const usersHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "users", (h
             .handle("posts", ({ params, query, request }) =>
                 Effect.map(findUser(params.id), (user) => {
                     const posts = sortBy(data.posts.filter((post) => post.authorId === user.id && postMatches(post, query.filter)), query.sort);
-                    const { rows, next, prev } = byCursor(posts, query.page);
+                    const { rows, next, prev } = byCursor(posts, query.page ?? postStrategy.defaultPage);
                     return serializer.post.toDocumentCollection(rows.map(loadPost), query, { url: request.url, pagination: { next, prev } });
                 }))
             // The fixture has no followers.
@@ -105,7 +107,7 @@ const postsHandlers = (api: typeof Api) => HttpApiBuilder.group(api, "posts", (h
             .handle("list", ({ query, request }) =>
                 Effect.sync(() => {
                     const posts = sortBy(data.posts.filter((post) => postMatches(post, query.filter)), query.sort);
-                    const { rows, next, prev } = byCursor(posts, query.page);
+                    const { rows, next, prev } = byCursor(posts, query.page ?? postStrategy.defaultPage);
                     return serializer.post.toDocumentCollection(rows.map(loadPost), query, { url: request.url, pagination: { next, prev } });
                 }))
             .handle("create", ({ payload, query, request }) =>
