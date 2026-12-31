@@ -81,6 +81,8 @@ export interface Definition {
     readonly document: ObjectOptions<JsonApi.JsonApiDocumentLinkName["Type"]>;
     /** Each of its resource objects, in `data` and `included`. See {@link JsonApi.JsonApiResourceObject}. */
     readonly resource: ObjectOptions<JsonApi.JsonApiResourceLinkName["Type"]>;
+    /** The `jsonapi` object of its documents, the same for every type of a registry. See {@link JsonApi.JsonApiObject}. */
+    readonly jsonapi?: JsonApi.JsonApiObject["Type"] | undefined;
 }
 
 /**
@@ -165,6 +167,15 @@ export type Links<O> = [LinkNames<O>] extends [never] ? undefined : JsonApi.Json
  * @since 0.1.0
  */
 export type Meta<O> = O extends { readonly meta: infer M extends MetaSchema } ? M : undefined;
+
+/**
+ * The `jsonapi` schema of a definition's documents: {@link JsonApi.JsonApiObject}
+ * when it has a `jsonapi` object, or `undefined`. See {@link toJsonapi}.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Jsonapi<Def extends Definition> = Def["jsonapi"] extends JsonApi.JsonApiObject["Type"] ? JsonApi.JsonApiObject : undefined;
 
 /**
  * Makes link names other than `Names`, e.g. `related` on a resource object, a
@@ -276,6 +287,16 @@ export const toObjectMembers = (options: ObjectOptions<string>): {
     const names = toLinkNames(options);
     return { links: names.length === 0 ? undefined : JsonApi.JsonApiLinks(names), meta: options.meta };
 };
+
+/**
+ * The `jsonapi` schema of a definition's documents, or `undefined` when it
+ * has no `jsonapi` object. See {@link Jsonapi}.
+ *
+ * @category utilities
+ * @since 0.1.0
+ */
+export const toJsonapi = (definition: Definition): JsonApi.JsonApiObject | undefined =>
+    definition.jsonapi === undefined ? undefined : JsonApi.JsonApiObject;
 
 // See {@link JsonApi.JsonApiBehaviour.MemberNames}.
 const isMemberName = Schema.is(JsonApi.JsonApiMemberName);

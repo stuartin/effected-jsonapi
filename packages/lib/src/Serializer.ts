@@ -498,6 +498,8 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         const documentLinks = implementations[type]?.document?.links;
         const hasMeta = definition.document.meta !== undefined;
         const strategy = QueryParameters.toPageStrategy(definition.queryParameters);
+        // The registry's `jsonapi` object, the same in every document.
+        const jsonapi = definition.jsonapi === undefined ? {} : { jsonapi: definition.jsonapi };
 
         // The top-level links that `document` declares: `self` from `url`,
         // the others from the implementation.
@@ -529,9 +531,13 @@ export const make = <D extends Definition.Definitions>(registry: Registry.Regist
         return {
             toDocument: (model: unknown, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => {
                 const { data, ...included } = toCompoundDocument(type, model === null ? [] : [model], query);
-                return { data: data[0] ?? null, ...included, ...toTopLevel(options) };
+                return { data: data[0] ?? null, ...included, ...jsonapi, ...toTopLevel(options) };
             },
-            toDocumentCollection: (models: Iterable<unknown>, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => ({ ...toCompoundDocument(type, Arr.fromIterable(models), query), ...toCollectionTopLevel(query, options) }),
+            toDocumentCollection: (models: Iterable<unknown>, query: QueryParameters.DecodedAny, options: ToDocumentOptionsAny) => ({
+                ...toCompoundDocument(type, Arr.fromIterable(models), query),
+                ...jsonapi,
+                ...toCollectionTopLevel(query, options),
+            }),
         };
     };
 

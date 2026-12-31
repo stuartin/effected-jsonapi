@@ -76,6 +76,40 @@ export const JsonApiMeta: JsonApiMeta = Schema.Record(Schema.String, Schema.Unkn
 });
 
 /**
+ * The top-level `jsonapi` object: the highest JSON:API version the server
+ * supports, and the extensions and profiles applied to the document.
+ *
+ * @remarks
+ * Informational only: content negotiation uses the media type's `ext` and
+ * `profile` parameters, never these members. Without `version`, clients
+ * assume `1.0`.
+ *
+ * See {@link https://jsonapi.org/format/#document-jsonapi-object | JSON:API: JSON:API Object}.
+ *
+ * @category JSON:API models
+ * @since 0.1.0
+ */
+export interface JsonApiObject extends Schema.Struct<{
+    readonly version: Schema.optionalKey<Schema.Literal<"1.1">>;
+    readonly ext: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly profile: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+}> { }
+
+/**
+ * The {@link JsonApiObject} schema.
+ *
+ * @category JSON:API models
+ * @since 0.1.0
+ */
+export const JsonApiObject: JsonApiObject = Schema.Struct({
+    version: Schema.optionalKey(Schema.Literal("1.1").annotate({ description: "The highest JSON:API version supported: `1.1`, the version this library implements." })),
+    ext: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "The URIs of the extensions applied." })),
+    profile: Schema.optionalKey(Schema.Array(Schema.String).annotate({ description: "The URIs of the profiles applied." })),
+    meta: Schema.optionalKey(JsonApiMeta),
+}).annotate({ identifier: "jsonApi.JsonApiObject", description: "The server's JSON:API implementation." });
+
+/**
  * A link: a URI string, or a link object with an `href`. `describedby` is kept
  * to a URI string here.
  *
@@ -516,8 +550,8 @@ export const JsonApiDocument = <Data extends Schema.Top>(data: Data): JsonApiDoc
 
 /**
  * A response document: primary `data`, the `included` related resources, and
- * its top-level `links` and `meta` when given. See
- * {@link JsonApiBehaviour.TopLevelLinks}.
+ * its top-level {@link JsonApiObject | jsonapi}, `links` and `meta` when
+ * given. See {@link JsonApiBehaviour.TopLevelLinks}.
  *
  * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}
  * and {@link https://jsonapi.org/format/#document-compound-documents | JSON:API: Compound Documents}.
@@ -529,12 +563,14 @@ export interface JsonApiCompoundDocument<
     Data extends Schema.Top,
     Included extends Schema.Top,
     Links extends Schema.Top | undefined = undefined,
-    Meta extends Schema.Top | undefined = undefined
+    Meta extends Schema.Top | undefined = undefined,
+    Jsonapi extends Schema.Top | undefined = undefined
 > extends Schema.Struct<
     & {
         readonly data: Data;
         readonly included: Schema.optionalKey<Schema.$Array<Included>>;
     }
+    & ([Jsonapi] extends [Schema.Top] ? { readonly jsonapi: Jsonapi } : {})
     & ObjectMembers<Links, Meta>
 > { }
 
@@ -543,8 +579,8 @@ export interface JsonApiCompoundDocument<
  * any one included resource object.
  *
  * @remarks
- * `links` (a {@link JsonApiLinks}) and `meta` are required when given and left
- * out when not.
+ * `jsonapi` (a {@link JsonApiObject}), `links` (a {@link JsonApiLinks}) and
+ * `meta` are required when given and left out when not.
  *
  * @category JSON:API models
  * @since 0.1.0
@@ -553,13 +589,19 @@ export const JsonApiCompoundDocument = <
     Data extends Schema.Top,
     Included extends Schema.Top,
     Links extends Schema.Top | undefined = undefined,
-    Meta extends Schema.Top | undefined = undefined
+    Meta extends Schema.Top | undefined = undefined,
+    Jsonapi extends Schema.Top | undefined = undefined
 >(
     data: Data,
     included: Included,
-    options?: { readonly links?: Links; readonly meta?: Meta },
-): JsonApiCompoundDocument<Data, Included, Links, Meta> =>
-    Schema.Struct({ data, included: Schema.optionalKey(Schema.Array(included)), ...objectMembers(options) }) as any;
+    options?: { readonly links?: Links; readonly meta?: Meta; readonly jsonapi?: Jsonapi },
+): JsonApiCompoundDocument<Data, Included, Links, Meta, Jsonapi> =>
+    Schema.Struct({
+        data,
+        included: Schema.optionalKey(Schema.Array(included)),
+        ...(options?.jsonapi !== undefined && { jsonapi: options.jsonapi }),
+        ...objectMembers(options),
+    }) as any;
 
 // The `attributes` of a create request: optional on the wire, and `{}` when
 // left out, when every attribute may be left out, as `createAttributes`.
@@ -745,8 +787,8 @@ export const JsonApiErrorObject: JsonApiErrorObject = Schema.Struct({
 }).annotate({ identifier: "jsonApi.ErrorObject" });
 
 /**
- * A document with top-level `errors`: at least one error object. MUST NOT
- * contain `data`.
+ * A document with top-level `errors`: at least one error object, and optional
+ * `meta` and {@link JsonApiObject | jsonapi}. MUST NOT contain `data`.
  *
  * See {@link https://jsonapi.org/format/#document-top-level | JSON:API: Top Level}.
  *
@@ -755,6 +797,8 @@ export const JsonApiErrorObject: JsonApiErrorObject = Schema.Struct({
  */
 export interface JsonApiErrorDocument extends Schema.Struct<{
     readonly errors: Schema.NonEmptyArray<JsonApiErrorObject>;
+    readonly meta: Schema.optionalKey<JsonApiMeta>;
+    readonly jsonapi: Schema.optionalKey<JsonApiObject>;
 }> { }
 
 /**
@@ -765,6 +809,8 @@ export interface JsonApiErrorDocument extends Schema.Struct<{
  */
 export const JsonApiErrorDocument: JsonApiErrorDocument = Schema.Struct({
     errors: Schema.NonEmptyArray(JsonApiErrorObject),
+    meta: Schema.optionalKey(JsonApiMeta),
+    jsonapi: Schema.optionalKey(JsonApiObject),
 }).annotate({ identifier: "jsonApi.ErrorDocument" });
 
 // =============================================================================

@@ -42,23 +42,29 @@ export interface Resource<D extends Definition.Definitions, T extends keyof D & 
         Definition.Links<D[T]["resource"]>,
         Definition.Meta<D[T]["resource"]>
     >;
-    /** A single-resource document, with the `links` and `meta` that `document` declares. */
+    /**
+     * A single-resource document, with the `links` and `meta` that `document`
+     * declares, and the registry's `jsonapi` object, if it has one.
+     */
     readonly Document: JsonApi.JsonApiCompoundDocument<
         Schema.NullOr<this["ResourceObject"]>,
         Included<D>,
         Definition.Links<D[T]["document"]>,
-        Definition.Meta<D[T]["document"]>
+        Definition.Meta<D[T]["document"]>,
+        Definition.Jsonapi<D[T]>
     >;
     /**
      * A collection document, with the `links` and `meta` that `document`
-     * declares. When paginated, `links` also has the pagination links and
-     * `meta` has `page`, the strategy's `Meta`.
+     * declares, and the registry's `jsonapi` object, if it has one. When
+     * paginated, `links` also has the pagination links and `meta` has `page`,
+     * the strategy's `Meta`.
      */
     readonly DocumentCollection: JsonApi.JsonApiCompoundDocument<
         Schema.$Array<this["ResourceObject"]>,
         Included<D>,
         CollectionLinks<D[T]>,
-        CollectionMeta<D[T]>
+        CollectionMeta<D[T]>,
+        Definition.Jsonapi<D[T]>
     >;
     readonly DocumentCreate: JsonApi.JsonApiDocument<
         JsonApi.JsonApiCreateResourceObject<T, Definition.Id<D[T]>, Definition.Attributes<D[T]>, CreateRelationships<D, T>>
@@ -228,8 +234,9 @@ const toResource = (definitions: Definition.Definitions, schemas: ResourceObject
     const ResourceObject = schemas.resourceObjects[type]!;
     const requestRelationships = Record.map(definition.relationships, (r) => toRelationship(r, schemas.identifiers[r.target]!));
 
+    const jsonapi = Definition.toJsonapi(definition);
     const response = (data: Schema.Top, members: ReturnType<typeof toCollectionMembers>, name: string, description: string) =>
-        JsonApi.JsonApiCompoundDocument(data, schemas.included, members)
+        JsonApi.JsonApiCompoundDocument(data, schemas.included, { ...members, jsonapi })
             .annotate(annotations(type, name, description))
             .pipe(MediaType.asJsonApi);
     // Requests are received as JSON:API; `Middleware.layerAcceptJson` also

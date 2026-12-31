@@ -29,6 +29,10 @@ export const apiRegistry = Registry.make({
         document: { links: { self: true } },
         resource: { links: { self: true } },
     },
+}, {
+    jsonapi: {
+        version: "1.1"
+    }
 }).relationships({
     user: (r) => ({
         posts: r.many("post", { links: { related: true }, meta: Schema.Struct({ count: Schema.Number }) }),
